@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Guardian · Family dashboard</title>
+<style>
+:root{--ink:#f4f5f5;--muted:#a1a5ad;--edge:#2a2c30;--lime:#c0fa78;--card:#141517}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#08090a;color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:auto;padding:0 28px 28px}
+header,.line,.row,footer,h1,h2,.identity,.status,.field,.session{display:flex;align-items:center;gap:12px}
+header,.line,.row,footer{justify-content:space-between}
+header{padding:23px 0 21px;border-bottom:1px solid var(--edge);margin-bottom:24px}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-1px;gap:9px}h2{font-size:19px;letter-spacing:-.55px;gap:10px}
+svg{display:block;flex:none}h1 svg{width:30px;color:var(--lime)}h2 svg,.session svg{width:21px;color:var(--lime)}
+small,.sub,#msg,#stamp{font-size:13px;color:var(--muted)}
+#stamp{font-variant-numeric:tabular-nums}
+#mode,#focus,#tracking,#count{font-weight:550;font-size:12px;border-radius:20px;display:inline-flex;align-items:center;gap:7px;padding:5px 10px;background:#222427;color:#d4d6db}
+#mode{border:1px solid #343539;background:transparent}
+#tracking.on,#focus.on{background:#23301d;color:var(--lime)}
+#tracking:before,#focus:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+section{min-width:0;background:var(--card);border:1px solid var(--edge);padding:25px;border-radius:20px}
+#live{padding:0;overflow:hidden;background:linear-gradient(115deg,#1c1e20,#121315 70%)}
+.top{display:grid;grid-template-columns:1.65fr 1fr;align-items:center;padding:30px 0}
+.timer{padding:0 6%;min-width:0;container-type:inline-size}
+#ledger{font-size:20px;font-weight:600;letter-spacing:-.5px;overflow-wrap:anywhere}
+#tracking,#focus{flex:none}
+#clock{display:flex;align-items:start;justify-content:space-between;margin:26px 0 0}
+.group{width:29%;text-align:center}
+.group small,.caption{display:block;font-size:11px;letter-spacing:1.6px;font-weight:600;text-transform:uppercase}
+.group small{margin-top:13px}
+.colon{height:23cqw;display:grid;align-content:center;gap:3.1cqw}
+.colon:before,.colon:after{content:'';background:#878a8c;width:1.45cqw;height:1.45cqw;border-radius:50%}
+.tile{position:relative;height:23cqw;perspective:700px;filter:drop-shadow(0 4px 2px #0006);font:700 17.2cqw/23cqw "Helvetica Neue",Arial,sans-serif;letter-spacing:.005em;font-variant-numeric:tabular-nums;color:#131416}
+.tile i{position:absolute;inset:0 0 50%;overflow:hidden;background:linear-gradient(#fff,#dddeda);border-radius:2cqw 2cqw .6cqw .6cqw;font-style:normal;backface-visibility:hidden;transform-origin:bottom}
+.tile i:before{content:attr(data-number);display:block;padding-left:.005em}
+.tile i.low{inset:50% 0 0;background:linear-gradient(#d5d6d3,#f7f7f3 20%);border-radius:.6cqw .6cqw 2cqw 2cqw;transform-origin:top}
+.tile i.low:before{transform:translateY(-50%)}
+.tile:after{content:'';position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:#101114;box-shadow:0 1px #fff6}
+.tile i.fall{animation:fall .21s ease-in both}
+.tile i.rise{animation:rise .23s .21s ease-out both}
+@keyframes fall{to{transform:rotateX(-90deg);filter:brightness(.6)}}
+@keyframes rise{from{transform:rotateX(90deg);filter:brightness(.65)}}
+@media(prefers-reduced-motion:reduce){.tile i.fall,.tile i.rise{display:none}}
+#time{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.chart{border-left:1px solid #ffffff16;text-align:center;padding:0 7%}
+.dial{position:relative;max-width:258px;margin:auto}
+.dial svg{width:100%;overflow:visible}
+.dial line{stroke:#383b3e;stroke-width:4;stroke-linecap:round}
+.dial line.lit{stroke:var(--lime)}
+.dial.over line.lit{stroke:#ffb179}
+.center{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;padding-top:7%}
+#metric{font-size:32px;letter-spacing:-1.4px;font-weight:650;line-height:1.2}
+#scale{font-size:12px}
+.totals{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:5px}
+.totals b,.identity b,.session b{display:block;font-size:16px;font-weight:550;letter-spacing:-.2px}
+#balance{color:var(--lime)}
+.session{border-top:1px solid var(--edge);padding:18px 3.6%;gap:24px;background:#ffffff02}
+.session>div{min-width:0;overflow-wrap:anywhere}
+.identity{width:34%;border-right:1px solid #ffffff1c;padding-right:14px}
+#avatar{display:grid;place-items:center;border-radius:50%;width:38px;height:38px;background:#2c3524;color:var(--lime);font-size:17px;font-weight:650;flex:none}
+#focus{margin-left:auto}
+.columns{display:grid;grid-template-columns:1fr 1.1fr;gap:18px;margin-top:18px;align-items:stretch}
+.stack{display:grid;gap:18px;min-width:0}.limit{scroll-margin-bottom:100px}
+section>p,.sub{margin-top:8px}
+.limit{display:block;margin-top:23px;font-weight:550}
+.limit small{font-weight:450;color:var(--lime)}
+.field{border:1px solid #383b40;border-radius:11px;margin-top:7px;background:#0c0d0f;padding:0 14px;gap:5px;color:#c4c6cd;font-size:14px}
+.field:focus-within{border-color:var(--lime)}
+input,button{font:inherit}input{scroll-margin-block:80px}input[type=number],input[type=password]{min-width:0;width:100%;font-size:17px;font-weight:550;background:none;color:white;padding:12px 0;border:none;outline:none}
+input::placeholder{color:#92969e;font-weight:400}
+.row{padding:17px 0;border-bottom:1px solid var(--edge);cursor:pointer;font-weight:500;overflow-wrap:anywhere}
+.row:last-child{border:0;padding-bottom:0}
+input[type=checkbox]{appearance:none;flex:none;background:#414348;width:43px;height:25px;border-radius:20px;padding:3px;margin:0;cursor:pointer}
+input[type=checkbox]:after{display:block;content:"";width:19px;height:19px;border-radius:50%;background:#eee}
+input:checked{background:var(--lime)}input:checked:after{transform:translateX(18px);background:#141711}
+input:disabled{opacity:.55;cursor:default}
+footer{padding:14px 0;background:#08090af5;margin-top:18px;border-top:1px solid var(--edge)}
+button{border:0;background:var(--lime);color:#13200d;font-weight:650;cursor:pointer;padding:12px 20px;border-radius:11px;white-space:nowrap}
+button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
+#login{max-width:410px;margin:10vh auto}#login button,#trialButton{margin-top:14px}#error{color:#ffa68b}
+#trialPanel{margin-top:18px}
+@media(max-width:800px){
+ main{padding:0 16px 20px}section{padding:19px}.columns{gap:14px}.line{flex-wrap:wrap}
+ .chart{padding:0 4%}#metric{font-size:29px}.session{gap:14px}.identity{width:38%}
+}
+@media(max-width:680px){
+ header{flex-wrap:wrap;padding:16px 0;margin-bottom:15px;gap:6px}#stamp{font-size:11px}
+ .status{flex-direction:column-reverse;align-items:flex-end;gap:4px}h1{font-size:21px}
+ .top,.columns{grid-template-columns:1fr}.top{gap:22px;padding:21px 0 14px}
+ .timer{padding:0 5%}#ledger{font-size:17px}#clock{margin-top:18px}.group small{font-size:10px}
+ .chart{border:0;border-top:1px solid var(--edge);display:grid;grid-template-columns:1.25fr 1fr;align-items:center;padding:15px 4% 0}
+ .dial{width:100%;max-width:190px}#metric{font-size:clamp(21px,6.6vw,30px)}#scale{font-size:11px}
+ .totals{grid-template-columns:1fr;gap:8px;margin:0}
+ .session{display:grid;grid-template-columns:1fr auto;padding:15px 5%;gap:11px}
+ .identity{width:auto;border:0;padding:0}.session>svg{display:none}.session .current{grid-column:1/-1;grid-row:2}
+ .session b,.identity b{font-size:15px}#focus{max-width:115px}.stack{gap:14px}
+ .columns{margin-top:14px}footer{margin-top:12px}#mode,#tracking,#focus,#count{font-size:11px}
+}
+.stack{align-content:start}
+.presets,#dayList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:9px}
+.presets button,#dayList button,.actions button{font-size:13px;padding:9px 0;color:#d6d8da;background:#202225;border:1px solid #33363a;border-radius:9px}
+.presets button[aria-pressed=true],#dayList button[aria-pressed=true]{background:#29381d;border-color:#90c654;color:var(--lime)}
+.presets button:hover,#dayList button:hover,.actions button:hover{border-color:var(--lime)}
+#dayList{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:17px}
+#dayList button{font-size:12px;white-space:normal}
+#dayList span{display:block;font-size:11px;color:#aaafb6;margin-top:3px}
+#dayList .custom span,.actions button{color:var(--lime)}
+.actions{display:flex;justify-content:space-between;gap:10px;margin-top:10px}
+.actions button{background:none;padding:5px 0;border:0}
+.person{display:flex;align-items:center;gap:13px;margin-top:18px}
+.person+.person{padding-top:17px;border-top:1px solid var(--edge)}
+.person>div{min-width:0;overflow-wrap:anywhere}
+.person b{font-size:16px}.person small{display:block;margin-top:2px}
+.person em{font-style:normal;color:var(--lime);font-size:11px;background:#24321c;padding:4px 8px;border-radius:20px;margin-left:8px}
+.photo{display:grid;place-items:center;flex:none;width:53px;height:53px;border-radius:100%;color:#cfbcff;background:#302641;font-size:18px;font-weight:650}
+#childPhoto{color:var(--lime);background:#2c3524}
+.photoChoice{font-size:12px;background:none;color:var(--lime);padding:6px 0 0;text-align:left;white-space:normal}
+.photo img,#avatar img{border-radius:50%;width:100%;height:100%;object-fit:cover}
+#avatar,.photo{overflow:hidden}
+@media(max-width:850px) and (min-width:681px),(max-width:370px){.presets button,#dayList button{font-size:11px}#dayList span{font-size:10px}#dayList{gap:2px}.presets{gap:4px}}
+.cover{display:block;flex:none;width:54px;height:54px;border-radius:10px;object-fit:cover;background:#232529;box-shadow:0 0 0 1px #ffffff18}
+#list .row{padding:12px 0;gap:14px}
+#list .row span{flex:1;min-width:0}
+#list .row:last-child{padding-bottom:0}
+#playing{display:flex;align-items:center;gap:14px;min-width:0;flex:1}
+#playing svg{width:24px}
+#playing .current{min-width:0}
+#playing .cover{width:48px;height:48px}
+@media(max-width:680px){#playing{grid-row:2;grid-column:1/-1}.cover{width:46px;height:46px}#list .row{gap:10px}}
+</style>
+<main><header><h1><svg viewBox="0 0 32 36" fill="none"><path d="M16 2 30 7v9c0 9-7 15-14 18C9 31 2 25 2 16V7Z" fill="currentColor"/><path d="m9 17 5 5 9-11" stroke="#101512" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Guardian</h1><div class="status"><span id="stamp"></span><span id="mode">Parent access</span></div></header>
+<!-- onboarding -->
+<form id="login"><section><h2>Parent access</h2><label class="field"><input id="key" aria-label="Access key" type="password" placeholder="Access key" required autocomplete="current-password"></label><button>Open dashboard</button><p id="error" role="alert"></p></section></form>
+<form id="panel" hidden>
+<section id="live">
+<div class="top"><div class="timer">
+<div class="line"><div id="ledger"></div><span id="tracking"></span></div>
+<div id="clock" aria-hidden="true"></div><span id="time" role="timer"></span>
+</div>
+<div class="chart">
+<div class="dial" id="dial"><svg id="gauge" viewBox="0 0 260 196" aria-hidden="true"></svg>
+<div class="center"><b id="metric"></b><small id="scale"></small></div></div>
+<div class="totals"><div><small id="todayLabel">Daily limit</small><b id="allowance"></b></div><div><small>Time left</small><b id="balance"></b></div></div>
+</div></div>
+<div class="session"><div class="identity"><span id="avatar" aria-hidden="true"></span><div><small>Active profile</small><b id="who"></b></div></div>
+<div id="playing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 6h10c3 0 4 3 5 9s-3 6-6 1H8c-3 5-7 5-6-1S4 6 7 6Z"/><path d="M5 11h5m-2.5-2.5v5m7-2.5h1m2-1.8h1"/></svg>
+<div class="current"><small>Current game</small><b id="game"></b></div></div><span id="focus"></span></div>
+</section>
+<section id="bonusPanel" hidden style="margin-top:18px">
+<h2>Extra time today</h2><p id="bonusText" class="sub" role="status"></p>
+<div class="presets" id="bonusChoices">
+<button type="button" value="15">+15 min</button><button type="button" value="30">+30 min</button>
+<button type="button" value="45">+45 min</button><button type="button" value="60">+1 hour</button>
+</div></section>
+<section id="trialPanel" hidden><h2>One-minute suspension test</h2>
+<p id="trialText" role="status"></p><button type="button" id="trialButton" disabled>Start test</button></section>
+<div class="columns"><div class="stack">
+<section><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Daily allowance</h2>
+<p class="sub"><span id="resetNote">One limit across all games. Resets at midnight IST.</span></p>
+<label class="limit"><span class="line">Weekdays <small id="wdHint"></small></span><span class="field"><input id="wd" aria-label="Weekdays in minutes" inputmode="numeric" type="number" min="0" max="1440" step="1" placeholder="No limit"> minutes</span></label>
+<label class="limit"><span class="line">Weekends <small id="weHint"></small></span><span class="field"><input id="we" aria-label="Weekends in minutes" inputmode="numeric" type="number" min="0" max="1440" step="1" placeholder="No limit"> minutes</span></label>
+<p class="sub">Leave blank for unlimited time. Zero means no time.</p>
+</section>
+<section id="schedule" hidden>
+<h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 11h18M7 15h3m3 0h3"/></svg>Custom days</h2>
+<p class="sub">Select a day to change its weekly limit. Green times are custom. ∞ means unlimited.</p>
+<div id="dayList" role="group" aria-label="Weekly limits"></div>
+<label class="limit"><span class="line"><span id="dayLabel"></span><small id="dayHint"></small></span><span class="field"><input id="custom" aria-labelledby="dayLabel customUnit" inputmode="numeric" type="number" min="0" max="1440" step="1" placeholder="No limit"> <span id="customUnit">minutes</span></span></label>
+<div class="actions"><button type="button" id="noLimit">No limit</button><button type="button" id="resetDay">Use default</button></div>
+</section>
+</div><div class="stack">
+<section><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 2q4 1 4 7"/></svg>Family profiles</h2>
+<div class="person"><span id="childPhoto" class="photo"></span><div><b id="childName"></b><em id="childActive" hidden>Active</em><small id="childInfo"></small><small id="profileLimit"></small></div></div>
+<div class="person"><span id="adultPhoto" class="photo"></span><div><b id="adultName"></b><em id="adultActive" hidden>Active</em><small>Adult · Unrestricted</small><small>Playtime is not counted</small></div></div></section>
+<section><div class="line"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="m14 17 3 3 5-6"/></svg>Approved games</h2><span id="count"></span></div><p class="sub">Mark approved games for the child profile.</p><div id="list"></div></section>
+</div></div>
+<section id="alerts" style="margin-top:18px" hidden><h2>PS5 notifications</h2>
+<small>During child play, Guardian warns about unapproved games and daily time remaining at 10, 5 and 1 minute, then at zero.</small>
+<label class="row">Suspend restricted games<input type="checkbox" id="enforce" disabled></label>
+<small id="detail"></small></section>
+<div class="sub">Playtime estimates include focused menus. <span id="status"></span></div>
+<footer><span id="msg" role="status">No pending changes</span><button id="save" disabled>Save changes</button></footer></form></main>
+<script>
+const $=id=>document.getElementById(id);
+const beta=!!$("entry");
+let key=beta?"":location.hash.slice(1)||sessionStorage.getItem('guardian')||'',rev=null,dirty=false,busy=false;
+if(location.hash)history.replaceState(null,'',location.pathname);
+function mask(){
+ if(beta)return 'b'+([...$('list').querySelectorAll('input')].map(x=>x.checked?'1':'0').join('')||'0');
+ return [...$('list').querySelectorAll('input')].reduce((m,x,i)=>m+(x.checked?2**i:0),0)}
+function count(){ $('count').textContent=$('list').querySelectorAll(':checked').length+' approved' }
+let consoleRules=false,enabled=false,available=false;
+function duration(seconds){
+ if(seconds<0)return 'Unknown';
+ const h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60;
+ return (h?h+'h ':'')+m+'m '+seconds%60+'s'
+}
+function minutes(n){
+ const h=Math.floor(n/60),m=n%60;
+ return [h?h+' hr':'',m||!h?m+' min':''].filter(Boolean).join(' ')
+}
+const labels=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+let overrides=null,selected=null;
+const numberOf=id=>$(id).value===''?-1:Number($(id).value);
+function presets(id,title){
+ const bar=document.createElement('div');bar.className='presets';bar.id=id+'Choices';
+ bar.setAttribute('role','group');bar.setAttribute('aria-label',title+' presets');
+ for(const n of [15,30,45,60]){
+   const b=document.createElement('button');
+   b.type='button';b.textContent=n===60?'1 hour':n+' min';b.value=n;
+   b.onclick=()=>{$(id).value=n;$(id).dispatchEvent(new Event('input',{bubbles:true}))};
+   bar.append(b)
+ }
+ $(id).closest('label').after(bar)
+}
+presets('wd','Weekdays');presets('we','Weekends');presets('custom','Selected day');
+function baseDay(i){return numberOf(i<5?'wd':'we')}
+function chooseDay(i){
+ if(i!==selected&&!$('custom').reportValidity())return;
+ selected=i;
+ const n=overrides[i]===-2?baseDay(i):overrides[i];
+ $('custom').value=n<0?'':n;
+ hints()
+}
+labels.forEach((name,i)=>{
+ const b=document.createElement('button');b.type='button';b.onclick=()=>chooseDay(i);
+ b.innerHTML=name.slice(0,3)+'<span></span>';$('dayList').append(b)
+});
+function dayHints(){
+ if(overrides){
+  const inherited=overrides[selected]===-2;
+  if(inherited){
+    const n=baseDay(selected);
+    $('custom').value=n<0?'':n
+  }
+  $('dayLabel').textContent=labels[selected];
+  $('dayHint').textContent=!$('custom').validity.valid?'Use 0–1440':inherited?'Default':overrides[selected]===-1?'Unlimited':minutes(overrides[selected]);
+  $('resetDay').hidden=inherited;
+  [...$('dayList').children].forEach((b,i)=>{
+    const custom=overrides[i]!==-2,n=custom?overrides[i]:baseDay(i);
+    b.setAttribute('aria-pressed',String(i===selected));
+    b.setAttribute('aria-label',labels[i]+', '+(n<0?'unlimited':minutes(n))+(custom?', custom':', default'));
+    b.lastChild.textContent=n<0?'∞':n+'m';b.classList.toggle('custom',custom)
+  })
+ }
+ for(const id of ['wd','we','custom'])for(const b of $(id+'Choices').children)
+   b.setAttribute('aria-pressed',String(numberOf(id)===Number(b.value)))
+}
+$('custom').oninput=()=>{overrides[selected]=numberOf('custom')};
+$('resetDay').onclick=()=>{overrides[selected]=-2;chooseDay(selected);$('panel').dispatchEvent(new Event('input'))};
+$('noLimit').onclick=()=>{$('custom').value='';$('custom').dispatchEvent(new Event('input',{bubbles:true}))};
+const missingPhotos=new Set(),chosenPhotos=new Map();
+function photoOption(role,name,url){
+ const target=$(role+'Photo').nextElementSibling;
+ let button=target.querySelector('button');
+ if(!button){
+   button=document.createElement('button');button.type='button';button.className='photoChoice';
+   target.append(button)
+ }
+ const key='guardian-photo:'+role+':'+name;
+ if(!chosenPhotos.has(key)){
+   let saved='';
+   try{saved=localStorage.getItem(key)||''}catch{}
+   chosenPhotos.set(key,saved.startsWith('data:image/jpeg;base64,')?saved:'')
+ }
+ const saved=chosenPhotos.get(key);
+ button.hidden=!missingPhotos.has(new URL(url,location.href).href);
+ button.textContent=saved?'Remove browser photo':'Choose photo for this browser';
+ button.onclick=()=>{
+   if(saved){
+     localStorage.removeItem(key);chosenPhotos.delete(key);sync();return
+   }
+   const picker=document.createElement('input');picker.type='file';picker.accept='image/png,image/jpeg';
+   picker.onchange=async()=>{
+     const file=picker.files[0];if(!file)return;
+     try{
+       if(!['image/png','image/jpeg'].includes(file.type)||file.size>10000000)throw Error();
+       const img=await createImageBitmap(file),side=Math.min(img.width,img.height);
+       const canvas=document.createElement('canvas');canvas.width=canvas.height=160;
+       canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,160,160);
+       img.close();
+       localStorage.setItem(key,canvas.toDataURL('image/jpeg',.9));chosenPhotos.delete(key);sync()
+     }catch{alert('Choose a PNG or JPEG up to 10 MB and allow browser storage.')}
+   };
+   picker.click()
+ };
+ return button.hidden?url:saved
+}
+function portrait(id,name,url){
+ const node=$(id);
+ const image=node.querySelector('img');
+ const local=beta&&/^\/avatar\/(adult|child)$/.test(url);
+ if(local)url=new URL(url,location.href).href;
+ if(url&&!missingPhotos.has(url)&&(local||/^data:image\/(jpeg|png);base64,/.test(url))){
+   if(image&&image.src===url)return;
+   const img=new Image();img.alt='';img.loading='lazy';img.src=url;
+   img.onerror=()=>{
+     if(img.parentNode!==node)return;
+     missingPhotos.add(url);portrait(id,name,null)
+   };node.replaceChildren(img)
+ }else node.textContent=name.split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase()
+}
+function family(s,stale){
+ const active=s.profile.toLowerCase();
+ if(!['child','adult'].includes(active))portrait('avatar',s.activeName||s.profile,null);
+ for(const role of ['child','adult']){
+   const name=s[role+'Name']||(active===role?s.activeName:null)|| (role==='child'?'Child':'Adult');
+   $(role+'Name').textContent=name;
+   $(role+'Active').hidden=stale||active!==role;
+   const url=beta?photoOption(role,name,s.avatars[role]):s.avatars?.[role];
+   portrait(role+'Photo',name,url);
+   if(role===active)portrait('avatar',name,url)
+ }
+ const approved=(s.names||[]).filter((_,i)=>(beta?s.allow[i]==='1':s.mask&2**i)).length;
+ $('childInfo').textContent='Child · '+approved+' of '+(s.names||[]).length+' games approved';
+ $('profileLimit').textContent=stale?'Time unavailable':'Today’s limit · '+$('allowance').textContent;
+ $('todayLabel').textContent=Number.isInteger(s.today)?labels[s.today]+' limit':'Daily limit'
+}
+
+function hints(){
+ dayHints();
+ for(const id of ['wd','we']){
+   const box=$(id);
+   $(id+'Hint').textContent=!box.validity.valid?'Enter 0–1440 whole minutes':box.value===''?'Unlimited':minutes(Number(box.value))
+ }
+}
+const tiles=['Hours','Minutes','Seconds'].map((unit,i)=>{
+ const group=document.createElement('div');
+ group.className='group';
+ group.innerHTML='<div class="tile"><i></i><i class="low"></i></div><small>'+unit+'</small>';
+ if(i){
+   const colon=document.createElement('div');colon.className='colon';$('clock').append(colon)
+ }
+ $('clock').append(group);
+ return group.firstChild
+});
+function clock(seconds){
+ $('time').textContent=duration(seconds);
+ const values=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
+ tiles.forEach((tile,i)=>{
+   const next=seconds<0?'––':String(values[i]).padStart(2,'0');
+   const [top,bottom]=tile.children,old=top.dataset.number;
+   if(next===old)return;
+   tile.querySelectorAll('.fall,.rise').forEach(node=>node.remove());
+   top.dataset.number=bottom.dataset.number=next;
+   if(old && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+     const flap=top.cloneNode(),back=bottom.cloneNode();
+     flap.dataset.number=old;flap.classList.add('fall');back.classList.add('rise');
+     tile.append(flap,back);
+     setTimeout(()=>{flap.remove();back.remove()},480)
+   }
+ })
+}
+const ticks=Array.from({length:61},(_,i)=>{
+ const mark=document.createElementNS('http://www.w3.org/2000/svg','line');
+ for(const [k,v] of Object.entries({x1:130,x2:130,y1:12,y2:i%5?27:35,transform:'rotate('+(-120+4*i)+' 130 130)'}))mark.setAttribute(k,v);
+ $('gauge').append(mark);return mark
+});
+function gauge(used,limit){
+ const seconds=limit*60,unlimited=limit<0;
+ const hours=Math.max(1,Math.ceil(used/3600));
+ const ratio=unlimited?used/(hours*3600):seconds?used/seconds:1;
+ const filled=used<0?0:ratio>=1?61:Math.min(60,Math.ceil(ratio*61));
+ ticks.forEach((mark,i)=>mark.classList.toggle('lit',i<filled));
+ $('dial').classList.toggle('over',used>=0&&!unlimited&&used>=seconds);
+ $('metric').textContent=used<0?'—':unlimited?Math.floor(used/60)+' min':seconds?Math.floor(ratio*100)+'%':'0 min';
+ $('scale').textContent=used<0?'Unavailable':unlimited?'Used · '+hours+' hr scale':seconds?'of limit used':'allowed today'
+}
+// Animate only measured time. Spread small increases over the next refresh interval.
+let displayed=-1,confirmed=-1,frameTimer;
+function updateTime(s,stale){
+ clearInterval(frameTimer);
+ const override=s.days?.[s.today];
+ const limit=s.limit ?? (override>=-1?override:(s.weekend?s.we:s.wd));
+ const running=!stale && s.profile==='Child' && s.focus==='Foreground' && s.used>=0;
+ $('tracking').textContent=stale||s.focus==='Unknown'||s.used<0?'Unavailable':running?'Tracking':'Paused';
+ $('tracking').classList.toggle('on',running);
+ $('focus').classList.toggle('on',s.focus==='Foreground');
+
+ $('allowance').textContent=stale?'Unknown':limit<0?'No limit':minutes(limit);
+ const prev=confirmed;confirmed=stale?-1:s.used;
+ function paint(n){
+   displayed=n;clock(n);
+   const counted=n<0?n:Math.max(0,n-(s.used-(s.counted ?? s.used)));
+   gauge(counted,limit);
+   $('balance').textContent=n<0?'Unknown':limit<0?'Unlimited':duration(Math.max(0,limit*60-counted))
+ }
+ if(!running||rev!==s.rev||displayed<0||confirmed<=prev||confirmed-displayed>5||document.hidden){paint(confirmed);return}
+ const delay=Math.min(1000,Math.floor(2900/(confirmed-displayed)));
+ paint(displayed+1);
+ if(displayed<confirmed)frameTimer=setInterval(()=>{
+   paint(displayed+1);
+   if(displayed>=confirmed)clearInterval(frameTimer)
+ },delay)
+}
+
+// Fetch private art once per authenticated page, independent of the timer.
+let artwork=[],requestedArt=false,currentIndex=-1;
+function showCover(parent,index){
+ const previous=parent.querySelector('img.cover');
+ const url=beta&&index>=0?new URL('/cover/'+index,location.href).href:artwork[index];
+ if(previous && previous.src===url)return;
+ previous?.remove();
+ const fallback=parent.querySelector('svg');
+ if(fallback)fallback.style.display='';
+ if(beta?(index<0||artwork[index]===null):!/^data:image\/(jpeg|png);base64,/.test(url))return;
+ const img=new Image();img.className='cover';img.alt='';img.loading='lazy';img.decoding='async';
+ img.onerror=()=>{img.remove();artwork[index]=null;if(fallback)fallback.style.display=''};
+ if(fallback)fallback.style.display='none';
+ img.src=url;parent.prepend(img)
+}
+function drawCovers(){
+ [...$('list').children].forEach((row,i)=>showCover(row,i));
+ showCover($('playing'),currentIndex)
+}
+let trialRunning=false,grantRoom=-1;
+function updateButtons(){
+ for(const b of $('bonusChoices').children)b.disabled=dirty||grantRoom<0||Number(b.value)>grantRoom;
+ $('trialButton').disabled=!trialRunning&&(dirty||!trialReady);
+ $('enforce').disabled=!available||trialRunning;
+}
+let trialReady=false;
+function render(s){
+ consoleRules=beta||['1.4','1.5','1.6','1.6.1','1.9','1.9.1'].includes(s.version);
+ $('alerts').hidden=!consoleRules;
+ enabled=!!s.enforce;available=!!s.available;
+ $('mode').textContent=enabled?'Suspension enabled':'Enforcement off';
+ if(consoleRules){
+   $('detail').textContent=!available?'Monitoring only. Game suspension is disabled in this build.':s.failed?'Suspension failed and was turned off.':'Experimental. When enabled, requests suspension for an unapproved game or expired time. Resets to off on launch.';
+   $('status').textContent='PS5 v'+s.version+' · '+(s.noticeRoute==='native'?'Native · ':s.noticeRoute==='debug'?'Debug fallback · ':'')+(s.notice===0?'Last notification request accepted.':'Last notification request failed.');
+   $('enforce').disabled=!available;
+   if(!dirty) $('enforce').checked=enabled;
+ }
+ $('bonusPanel').hidden=!beta&&!['1.9','1.9.1'].includes(s.version);
+ grantRoom=s.limit>=0?(s.grantRoom ?? 1440-Math.max(s.limit,Math.ceil(s.used/60))):-1;
+ $('bonusText').textContent=grantRoom<0?'Today is unlimited. Save a daily limit to add extra time.':
+   (s.bonus?minutes(s.bonus)+' above schedule. ':'')+(beta?'Resets at midnight. ':'Resets at midnight IST. ')+'Changing today’s limit clears extra time.';
+ trialRunning=s.trial>0;trialReady=s.trial===0;
+ $('trialPanel').hidden=beta||!available||enabled;
+ if(!$('trialPanel').hidden){
+   $('trialButton').textContent=trialRunning?'Cancel test':'Start test';
+   $('trialText').textContent=s.trial===-3?(s.failed?'Request failed. Test off.':'Test ended. Check the game on TV.'):
+     !trialReady&&!trialRunning?'Requires an approved child game in the foreground and no limit today.':
+     trialRunning?s.trial+' seconds left. Leaving the game cancels the test.':
+     'Request suspension once after 60 seconds of foreground play. Your saved rules stay unchanged.';
+ }
+ if(trialRunning)$('mode').textContent='Suspension test active';
+ if(beta){
+   $('resetNote').textContent='One limit across all games. Midnight reset at UTC'+(s.zone<0?'−':'+')+String(Math.floor(Math.abs(s.zone)/60)).padStart(2,'0')+':'+String(Math.abs(s.zone)%60).padStart(2,'0')+'.';
+   $('detail').textContent=available?'Suspension applies to unapproved games and expired time. This setting survives a Guardian restart.':'Suspension unavailable. Check both profiles and console compatibility.';
+   if(s.full)$('detail').textContent+=' Library full. Additional games cannot be monitored.';
+   if(!s.names.length)$('detail').textContent+=' No titles detected. Try Refresh games or launch a game with enforcement off.';
+ }
+ if(s.failed)$('detail').textContent='Suspension failed or the game changed. Enforcement is off.';
+ updateButtons();
+ $('login').hidden=true;$('panel').hidden=false;
+ $('who').textContent=s.activeName?s.activeName+' · '+s.profile:s.profile;
+ $('focus').textContent=s.focus;
+
+ const stale=['Unreachable','Stale','Review required'].includes(s.focus);
+ $('stamp').textContent=s.device+' · '+(stale?'Unavailable':'Updated '+new Date().toLocaleTimeString());
+ $('game').textContent=s.game||'No confirmed game';
+ currentIndex=s.game&&Number.isInteger(s.gameIndex)?s.gameIndex:-1;
+ showCover($('playing'),currentIndex);
+ $('ledger').textContent=(s.childName||'Child')+' · Playtime today';
+ updateTime(s,stale);family(s,stale);
+ if($('msg').textContent==='Dashboard unavailable') $('msg').textContent=dirty?'Unsaved changes':'';
+ if(dirty||rev===s.rev)return;
+ rev=s.rev;$('wd').value=s.wd<0?'':s.wd;$('we').value=s.we<0?'':s.we;
+ $('list').replaceChildren();
+ s.names.forEach((name,i)=>{let label=document.createElement('label'),box=document.createElement('input');
+ label.className='row';box.type='checkbox';box.checked=!!((beta?s.allow[i]==='1':s.mask&2**i));const title=document.createElement('span');title.textContent=name;label.append(title,box);$('list').append(label)});
+ overrides=s.days?.length===7?s.days.slice():null;
+ $('schedule').hidden=!overrides;
+ if(overrides)chooseDay(selected??s.today??0);
+ drawCovers();count();hints()
+}
+async function loadCovers(){
+ requestedArt=true;
+ const session=key;
+ try{
+   const r=await fetch('/covers',{headers:{'X-Guardian':session},cache:'no-store',signal:AbortSignal.timeout(6500)});
+   if(!r.ok)return;
+   const images=await r.json();
+   if(session===key&&Array.isArray(images)){artwork=images;drawCovers()}
+ }catch{ /* The text list still works offline. */ }
+}
+async function sync(path='/state'){
+ if(!key||busy)return;
+ busy=true;
+ try{
+ const r=await fetch(path,{method:path==='/state'?'GET':'POST',headers:{'X-Guardian':key},cache:'no-store',signal:AbortSignal.timeout(6500)});
+ if(r.status===403&&beta){location.reload();return}
+ if(r.status===403){requestedArt=false;artwork=[];drawCovers();clearInterval(frameTimer);rev=null;dirty=false;$('mode').textContent='Parent access';$('stamp').textContent='';sessionStorage.removeItem('guardian');key='';$('login').hidden=false;$('panel').hidden=true;$('error').textContent='Check your access key.';return}
+ if(!r.ok)throw Error(r.status===409?'Rules changed. Reload before saving.':'Dashboard unavailable');
+ const s=await r.json();if(!beta)sessionStorage.setItem('guardian',key);
+ if(path.startsWith('/bonus/'))$('msg').textContent='Extra time added for today';
+ if(path.startsWith('/rules/')){dirty=false;$('save').disabled=true;$('msg').textContent='Changes saved'}
+ if(beta&&path==='/scan'){artwork=[];missingPhotos.clear();rev=null}
+ render(s);if(!beta&&!requestedArt)loadCovers()
+ }catch(e){clearInterval(frameTimer);$('childActive').hidden=$('adultActive').hidden=true;$('tracking').textContent='Offline';$('tracking').classList.remove('on');$('focus').classList.remove('on');$('stamp').textContent='Offline · last reading';$('mode').textContent='Status unknown';$('focus').textContent='Last known';$('msg').textContent=e.message;$('error').textContent=e.message}
+ finally{busy=false}
+}
+$('bonusChoices').onclick=e=>{
+ const b=e.target.closest('button');
+ if(!b||busy||dirty||b.disabled)return;
+ if(confirm('Add '+b.value+' minutes for today only?'))sync('/bonus/'+rev+'/'+b.value)
+};
+$('trialButton').onclick=()=>{
+ if(busy||(!trialRunning&&(dirty||!trialReady)))return;
+ if(trialRunning||confirm('Suspend the current child game once after one minute? Save progress first.'))
+   sync(trialRunning?'/trial/cancel':'/trial/start')
+};
+$('login').onsubmit=e=>{e.preventDefault();key=$('key').value.trim();sync()};
+$('panel').oninput=()=>{hints();dirty=true;updateButtons();$('msg').textContent='Unsaved changes';$('save').disabled=false;count()};
+$('panel').onsubmit=async e=>{e.preventDefault();if(trialRunning){$('msg').textContent='Cancel the test before saving.';return}if(busy){$('msg').textContent='Refreshing. Try save again.';return}
+const n=id=>$(id).value===''?-1:Number($(id).value);
+const request=consoleRules&&available&&$('enforce').checked;
+if(request&&!enabled&&!confirm(beta?'Enable persistent suspension for this child? A restricted game may be interrupted immediately.':'Enable experimental suspension for the child until Guardian restarts? This could interrupt a game now.')){$('enforce').checked=false;return}
+const path=['/rules',rev,n('wd'),n('we'),mask()].join('/')+(consoleRules?(request?'/1':'/0'):'')+(overrides?'/'+overrides.join('/'):'');
+const controls=[...$('panel').querySelectorAll('input,button')];controls.forEach(x=>x.disabled=true);
+await sync(path);controls.forEach(x=>x.disabled=false);updateButtons();$('save').disabled=!dirty};
+if(beta)onboarding();else sync();setInterval(()=>sync(),3000);
+</script></html>

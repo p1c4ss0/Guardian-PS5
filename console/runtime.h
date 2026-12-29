@@ -1,0 +1,236 @@
+#ifndef __APPLE__
+static int screen(unsigned *owner) {
+    static int event = -1;
+    uint64_t bits = 0;
+    if (event < 0 && sceKernelOpenEventFlag(&event,"SceShellCoreUtilAppFocus") != 0) {
+        event = -1;
+        return 0;
+    }
+    if (sceKernelPollEventFlag(event,UINT64_MAX,2,&bits) != 0) return 0;
+    *owner = (unsigned)bits;
+    return *owner != 0;
+}
+
+static void observe(void) {
+    int first=0, last=0, found=-1, count=0;
+    unsigned before=0, after=0, id=0;
+    role=focus=app=0;
+    game=-1;
+    if (sceUserServiceGetForegroundUser(&first) || first <= 0) return;
+    int have_focus = screen(&before);
+    int mib[] = {CTL_KERN,KERN_PROC,KERN_PROC_PROC,0};
+    size_t len=0;
+    if (sysctl(mib,4,NULL,&len,NULL,0) || !len || len > 16777216) return;
+    len += len/4;
+    char *list = malloc(len);
+    if (!list) return;
+    if (sysctl(mib,4,list,&len,NULL,0)) { free(list); return; }
+    size_t offset=0;
+    const size_t minimum = offsetof(struct kinfo_proc,ki_pid) + sizeof(pid_t);
+    while (len-offset >= minimum) {
+        struct kinfo_proc *p = (void *)(list+offset);
+        if (p->ki_structsize < (int)minimum || (size_t)p->ki_structsize > len-offset) break;
+        offset += p->ki_structsize;
+        struct { uint32_t id, reserved[3]; char title[16]; char padding[224]; } info = {0};
+        if (p->ki_pid <= 0 || sceKernelGetAppInfo(p->ki_pid,&info)) continue;
+        count++;
+        info.title[15]=0;
+        if (strncmp(info.title,"PPSA",4) && strncmp(info.title,"CUSA",4)) continue;
+#ifdef GUARDIAN_V2
+        int match=discover(info.title);
+#else
+        int match=-1;
+        for (int i=0;i<N;i++) if (!strcmp(info.title,ids[i])) match=i;
+#endif
+        if (match<0 || !info.id || (found>=0 && (match!=found || id!=info.id))) {
+            found=-2; break;
+        }
+        found=match; id=info.id;
+    }
+    free(list);
+    int stable = have_focus && screen(&after) && before==after;
+    if (sceUserServiceGetForegroundUser(&last) || first!=last) return;
+    role = (unsigned)first==(unsigned)CHILD ? 1 : (unsigned)first==(unsigned)ADULT ? 2 : 0;
+    if (offset!=len || found==-2 || !count) return;
+    game=found; app=id;
+    if (stable) focus = found<0 ? 3 : id==after ? 1 : 2;
+}
+#else
+// Native smoke test uses fabricated input, never a console session.
+static void observe(void) {
+    (void)ids; role=1; game=0; focus=1; app=1;
+#ifdef GUARDIAN_V2
+    if (!access("adult",F_OK)) role=2;
+    if (!access("background",F_OK)) focus=2;
+#endif
+}
+#endif
+
+static int64_t now_ms(clockid_t clock) {
+    struct timespec ts;
+    if (clock_gettime(clock,&ts)) return -1;
+    return (int64_t)ts.tv_sec*1000+ts.tv_nsec/1000000;
+}
+static int enforce, notice_result=-1, suspend_error;
+typedef int (*suspend_fn)(unsigned, int);
+static suspend_fn suspend_app;
+#ifdef GUARDIAN_EXPERIMENTAL_SUSPENSION
+static int testing;
+static unsigned trial_app;
+static int trial_game, attempted;
+static int64_t trial_start, trial_day;
+static Alerts trial_alerts;
+
+static int eligible(void) {
+    return !fault && suspend_app && !attempted && role==1 && focus==1 &&
+        app && game>=0 && approved(game) && daily_limit()==-1;
+}
+#endif
+
+#include "notifications.h"
+#ifndef __APPLE__
+static NativeSend native_send;
+static int have_icon;
+static void init_notifications(void) {
+    void *lib=dlopen("libSceNotification.sprx",RTLD_LAZY);
+    if (!lib) return;
+    native_send=(NativeSend)dlsym(lib,"sceNotificationSend");
+    if (!native_send) return;
+    const char *tmp=SHIELD_PATH ".tmp";
+    int fd=open(tmp,O_CREAT|O_WRONLY|O_TRUNC|O_NOFOLLOW,0644);
+    if (fd<0) return;
+    int ok=write(fd,shield_png,sizeof shield_png)==sizeof shield_png;
+    if (!close(fd) && ok && !rename(tmp,SHIELD_PATH)) have_icon=1;
+    else unlink(tmp);
+}
+
+static int debug_notice(const char *text) {
+    typedef int (*notify_fn)(int,void *,size_t,int);
+    notify_fn send_notice=(notify_fn)dlsym(RTLD_DEFAULT,"sceKernelSendNotificationRequest");
+    static struct { char reserved[45]; char text[3075]; } message;
+    memset(&message,0,sizeof message);
+    snprintf(message.text,sizeof message.text,"Guardian: %s",text);
+    return send_notice ? send_notice(0,&message,sizeof message,0) : -1;
+}
+#endif
+
+static void notify(const char *text, int title, int child_only) {
+#ifndef __APPLE__
+    int target=CHILD;
+    if (!child_only && sceUserServiceGetForegroundUser(&target)) return;
+    notice_result=deliver_notice(target,title>=0 ? names[title] : "\"Guardian\"",text,
+        native_send,have_icon,sceUserServiceGetForegroundUser,debug_notice);
+#else
+    (void)title; (void)child_only; (void)deliver_notice;
+    puts(text);
+#endif
+}
+
+static void check_rules(unsigned current) {
+    static Alerts alerts;
+    int limit=daily_limit();
+    int64_t used=counted_ms();
+    Alerts *active=&alerts;
+#ifdef GUARDIAN_EXPERIMENTAL_SUSPENSION
+    if (testing && (!eligible() || current!=trial_app || game!=trial_game ||
+                    trial_day!=rules.day || rules.used_ms<trial_start)) testing=0;
+    if (testing) {
+        limit=1;
+        used=rules.used_ms-trial_start;
+        active=&trial_alerts;
+    }
+#endif
+    int armed=enforce;
+#ifdef GUARDIAN_EXPERIMENTAL_SUSPENSION
+    armed=armed || testing;
+#endif
+    Decision d=decide(active,rules.day,limit,used,
+        current,role==2 || focus==3 || (role==1 && focus==2),game>=0 && approved(game),armed);
+    static int last_role, pending_role;
+    static unsigned launched, previous_app;
+    int welcome=role==1 && pending_role==1 && last_role!=1;
+    if (role && role==pending_role) last_role=role;
+    pending_role=role;
+    if (role==2 || focus==3) launched=0;
+    int launch=current && current==previous_app && current!=launched;
+    previous_app=current;
+    if (launch) launched=current;
+    if (d.text) notify(d.text,game,1);
+    else if (launch || (welcome && !current)) {
+        char summary[96];
+        const char *prefix=launch ? "Playing." : "Welcome!";
+        int64_t left=(int64_t)daily_limit()*60000-counted_ms();
+        if (daily_limit()<0) snprintf(summary,sizeof summary,"%s No daily limit.",prefix);
+        else snprintf(summary,sizeof summary,"%s %lld min left today.",prefix,
+                      left>0 ? (long long)((left+59999)/60000) : 0LL);
+        notify(summary,launch ? game : -1,1);
+    }
+    if (!d.suspend || !armed || !suspend_app) return;
+#ifdef GUARDIAN_EXPERIMENTAL_SUSPENSION
+    if (testing) { testing=0; attempted=1; }
+#endif
+    // Recheck the child and the exact foreground title immediately before acting.
+    int target=game;
+    observe();
+    if (role!=1 || focus!=1 || app!=current || game!=target) {
+        suspend_error=1;
+        enforce=0;
+        alerts.previous=0;
+        return;
+    }
+    if (suspend_app(current,0)!=0) {
+        suspend_error=1;
+        enforce=0;
+    }
+}
+
+static void disarm(void) {
+    enforce=0;
+#ifdef GUARDIAN_EXPERIMENTAL_SUSPENSION
+    testing=0;
+#endif
+}
+
+static void tick(void) {
+    static int64_t previous, saved, last_wall;
+    static unsigned active;
+#ifdef GUARDIAN_V2
+    if (!rules.child || fault) { disarm(); return; }
+    if (!mapped()) {
+        disarm(); role=focus=app=0; game=-1;
+        if (active && persist(rules)) fault=1;
+        previous=active=0;
+        return;
+    }
+    enforce=rules.enabled && suspend_app && !suspend_error;
+#endif
+    observe();
+    int64_t now=now_ms(CLOCK_MONOTONIC), wall=now_ms(CLOCK_REALTIME)+utc_offset_ms();
+    int64_t day=wall/86400000, dt=now-previous;
+#ifdef GUARDIAN_V2
+    // First setup can finish on the same millisecond as the next poll.
+    if (previous && !dt) return;
+#endif
+    today=(day+3)%7;
+    weekend=today>=5;
+    if (now<0 || wall<1600000000000LL || day<rules.day ||
+        (previous && (dt<=0 || llabs(wall-last_wall-dt)>1000))) fault=1;
+    if (fault) { disarm(); return; }
+    if (day!=rules.day) { new_day(day); saved=0; }
+    unsigned current = role==1 && focus==1 ? app : 0;
+    if (current && current==active && dt<=5000)
+        rules.used_ms += dt < wall%86400000 ? dt : wall%86400000;
+    if (!saved || (active && (active!=current || now-saved>=15000))) {
+        if (persist(rules)) fault=1;
+        saved=now;
+    }
+    if (!fault) check_rules(current);
+    else disarm();
+#ifdef GUARDIAN_V2
+    if (suspend_error && rules.enabled) {
+        rules.enabled=0; rules.revision++;
+        if (persist(rules)) fault=1;
+    }
+#endif
+    previous=now; last_wall=wall; active=current;
+}
