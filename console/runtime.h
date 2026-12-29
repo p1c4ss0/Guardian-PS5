@@ -61,6 +61,7 @@ static void observe(void) {
     (void)ids; role=1; game=0; focus=1; app=1;
 #ifdef GUARDIAN_V2
     if (!access("adult",F_OK)) role=2;
+    if (!access("unmapped",F_OK)) role=0;
     if (!access("background",F_OK)) focus=2;
 #endif
 }

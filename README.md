@@ -1,14 +1,18 @@
 # Guardian for PS5
 
-A parent dashboard for one child and one adult. Set a shared daily playtime allowance, approve games and give extra time from a phone or computer. Guardian runs on the console and serves the dashboard over your home network.
+Manage one child profile from a parent dashboard. Set a daily allowance across games, approve games and give extra time from a phone or computer. Guardian runs on the console and serves the dashboard over your home network.
 
-**[Download Guardian 2.0 beta for PS5](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.0-beta/Guardian-v2.0-beta-ps5.zip)** · [Release notes and source](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.0-beta) · [License](LICENSE)
+**[Download Guardian 2.0.0 for PS5](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.0.0/Guardian-v2.0.0-ps5.zip)** · [Release notes and source](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.0.0) · [License](LICENSE)
 
-Tested on firmware **14.42** with PS5Upload and PLDMGR 0.6.6. Other firmware versions are unverified. This independent homebrew project is unaffiliated with Sony.
+The beta was tested on firmware **14.42** with PS5Upload and PLDMGR 0.6.6. The 2.0.0 console build changes only the version text. The custom catalog installation has not been tested on hardware. Other firmware versions are unverified. This independent homebrew project is unaffiliated with Sony.
+
+## Can I manage multiple children?
+
+Version 2.0.0 pairs **one parent and one child**. Other profiles can stay on the console. Guardian does not count their playtime, apply the selected child’s approvals or suspend their games. Two children using the same selected profile share its timer and rules. Independent limits for multiple children are not supported. Do not run multiple copies of Guardian.
 
 ## Dashboard preview
 
-These screenshots show the beta dashboard with fictional profiles, games and playtime. Sky has used 28 minutes and 36 seconds of a 45-minute allowance. The parent can grant extra time without changing the weekly schedule.
+These screenshots show the dashboard with fictional profiles, games and playtime. Sky has used 28 minutes and 36 seconds of a 45-minute allowance. The parent can grant extra time without changing the weekly schedule.
 
 | [Desktop dashboard](screenshots/dashboard.png) | [Mobile playtime view](screenshots/mobile.png) |
 | --- | --- |
@@ -20,7 +24,20 @@ These screenshots show the beta dashboard with fictional profiles, games and pla
 - Use a browser that shows certificate details. Keep port **8765** private. Never forward it to the internet.
 - Save game progress and close games first. Start on the adult Home screen in a fresh console session with Guardian autoload off. Supervise initial pairing because anyone who sees the TV code could claim setup.
 
-## Install and pair
+## Install from PLDMGR
+
+1. Open **Settings → Manage Sources → Add Source** in PS5 Payload Manager. Paste this custom catalog URL and select **Add**.
+
+   ```text
+   https://raw.githubusercontent.com/p1c4ss0/Guardian-PS5/main/payloads.json
+   ```
+
+2. Open **Get Payloads**, select the Guardian source, then download **Guardian**. The console needs internet access for this download. Daily use only needs your home network.
+3. With the parent signed in and games closed, launch Guardian once from PLDMGR. Continue at **step 3** below. Add it to autoload only after pairing.
+
+Already using the beta or a manual copy? Disable its autoload entry first and start a fresh session. Keep only one Guardian entry enabled across all sources. Version 2.0.0 uses the same saved settings as the 2.0 beta.
+
+## Manual installation and pairing
 
 1. Download the **PS5 ZIP** above and extract it. You need `Guardian.elf` from that folder. On macOS, open Terminal in the extracted folder and run `shasum -a 256 -c SHA256SUMS`. Expect `Guardian.elf: OK`. On Windows, compare `Get-FileHash .\Guardian.elf -Algorithm SHA256` with the supplied checksum.
 2. In PS5Upload, select your console. Check the running processes for an existing Guardian instance. If absent, use the payload sender to select `Guardian.elf` and send it **once**. Wait for the shield notification. Never replace a running instance.
@@ -46,7 +63,7 @@ Use **Lock dashboard** when finished. Only one browser session can be active. Se
 
 ## Optional automatic startup
 
-After pairing, store the same ELF in PLDMGR and add it **once** at the end of the existing autoload list. Preserve other entries and delays. After restarting and starting your usual loader, look for one Guardian process and a fresh shield notification. Verify the new fingerprint and unlock with the same PIN. Confirm your controls before letting the child play.
+After pairing, use the installed PLDMGR entry (or store the ELF if you installed manually) and add it **once** at the end of the existing autoload list. Preserve other entries and delays. After restarting and starting your usual loader, look for one Guardian process and a fresh shield notification. Verify the new fingerprint and unlock with the same PIN. Confirm your controls before letting the child play.
 
 To disable automatic startup, remove only Guardian from autoload. For an upgrade, disable the old entry, start a fresh session, verify Guardian is absent and follow the installation steps. Re-enable autoload only after checking the new version.
 

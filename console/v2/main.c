@@ -102,7 +102,7 @@ static void state(void) {
     static char json[73728];
     const int *d=rules.days;
     int size=snprintf(json,sizeof json,
-        "{\"version\":\"2.0-beta\",\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
+        "{\"version\":\"2.0.0\",\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
         "\"activeName\":%s,\"childName\":%s,\"adultName\":%s,\"avatars\":{\"child\":\"/avatar/child\",\"adult\":\"/avatar/adult\"},\"today\":%d,\"days\":[%d,%d,%d,%d,%d,%d,%d],"
         "\"profile\":\"%s\",\"focus\":\"%s\",\"gameIndex\":%d,\"game\":%s,\"device\":\"" DEVICE "\","
         "\"used\":%lld,\"weekend\":%s,\"wd\":%d,\"we\":%d,\"allow\":\"%s\",\"rev\":%u,\"zone\":%d,\"full\":%d,\"names\":[",
@@ -264,7 +264,7 @@ static void stage(const char *name, int err) {
     int fd=open(FILEPATH ".startup",O_WRONLY|O_NOFOLLOW|O_CREAT|O_TRUNC,0600);
     if (fd<0) return;
     char line[96];
-    int len=snprintf(line,sizeof line,"Guardian v2.0-beta %s %d%s%s\n",name,err,
+    int len=snprintf(line,sizeof line,"Guardian v2.0.0 %s %d%s%s\n",name,err,
         fingerprint[0]?" SHA-256 prefix ":"",fingerprint);
     if (len>0 && (size_t)len<sizeof line) (void)write(fd,line,len);
     close(fd);

@@ -73,6 +73,7 @@ with tempfile.TemporaryDirectory() as folder:
                 request("setup/0/0/330","012345",409)
                 request("setup/0/1/330","012345")
                 s=request("state")
+                assert s["version"]=="2.0.0"
                 assert s["childName"]=="River" and not s["enforce"] and s["allow"]=="0"*42
                 assert s["names"][1]=='Example "Racing"'
                 assert request(s["avatars"]["child"][1:])==icon
@@ -103,8 +104,16 @@ with tempfile.TemporaryDirectory() as folder:
                 assert request(f'rules/{s["rev"]}/0/0/b{s["allow"]}/1'+"/-2"*7)["limit"]==0
                 time.sleep(2)
                 assert request("state")["used"]==used
-                background.touch()
+                other = Path(folder, "unmapped")
+                other.touch()
                 adult.unlink()
+                time.sleep(2)
+                s=request("state")
+                assert s["profile"]=="Unmapped" and s["used"]==used
+                assert not Path(folder,"suspended").exists()
+                print("Unmapped profile excluded from accounting and suspension")
+                background.touch()
+                other.unlink()
                 time.sleep(2)
                 s=request("state")
                 assert s["profile"]=="Child" and s["focus"]=="Background" and s["used"]==used

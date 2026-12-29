@@ -1,0 +1,21 @@
+{
+  "name": "Guardian for PS5",
+  "icons_url": "icons.json",
+  "payloads": [
+    {
+      "id": "guardian",
+      "name": "Guardian",
+      "filename": "Guardian.elf",
+      "url": "https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.0.0/Guardian.elf",
+      "description": "Parental controls for one child profile with daily playtime limits, game approvals and a local HTTPS dashboard on port 8765.",
+      "version": "v2.0.0",
+      "last_update": "2026-12-29",
+      "category": "Utilities & Tools",
+      "checksum": "f3ace95831c51b30798fa5f0b0061ad75728b9bf79caaa5f1287d41f1aa6cedc",
+      "author": "p1c4ss0",
+      "icon_key": "d93d4dc0fcb9b9077396aaad2e366993cd19f743225685d417de6a791896c13c",
+      "source": "https://github.com/p1c4ss0/Guardian-PS5",
+      "details_url": "https://raw.githubusercontent.com/p1c4ss0/Guardian-PS5/main/README.md"
+    }
+  ]
+}

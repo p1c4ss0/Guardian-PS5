@@ -1,4 +1,4 @@
-"""Build a generic beta without opening any household files."""
+"""Build a generic console ELF without opening any household files."""
 import hashlib
 import json
 import subprocess
