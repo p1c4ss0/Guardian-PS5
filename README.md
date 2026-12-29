@@ -6,6 +6,14 @@ A parent dashboard for one child and one adult. Set a shared daily playtime allo
 
 Tested on firmware **14.42** with PS5Upload and PLDMGR 0.6.6. Other firmware versions are unverified. This independent homebrew project is unaffiliated with Sony.
 
+## Dashboard preview
+
+These screenshots show the beta dashboard with fictional profiles, games and playtime. Sky has used 28 minutes and 36 seconds of a 45-minute allowance. The parent can grant extra time without changing the weekly schedule.
+
+| [Desktop dashboard](screenshots/dashboard.png) | [Mobile playtime view](screenshots/mobile.png) |
+| --- | --- |
+| ![Desktop view with the playtime gauge, family profiles, daily limits and game approvals](screenshots/dashboard.png) | ![Mobile view with remaining time, active game and extra-time buttons](screenshots/mobile.png) |
+
 ## Before you start
 
 - You need a PS5 that already supports loading homebrew ELF files, two existing local profiles and a trusted private network. Guardian does not install a loader.
