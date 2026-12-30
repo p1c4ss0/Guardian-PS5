@@ -35,11 +35,24 @@ static void denied(void) {
 static int route(const char *buf,const char *path) {
     return !strncmp(buf,path,strlen(path)) && !strncmp(buf+strlen(path)," HTTP/1.1\r\n",11);
 }
+static void lock_session(void) {
+    token[0]=0;
+    session_end=0;
+    strcpy(cookie,"Set-Cookie: __Host-guardian=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0\r\n");
+}
+static const char *request_pin(const char *buf) {
+    const char *p=strcasestr(buf,"\r\nX-Pin: ");
+    if (!p || strspn(p+9,"0123456789")!=6 || strncmp(p+15,"\r\n",2)) return NULL;
+    return p+9;
+}
+static int correct_pin(const char *pin) {
+    unsigned char hash[32];
+    return !pin_hash(pin,&rules,hash) && !mbedtls_ct_memcmp(hash,rules.hash,32);
+}
 static void access_request(char *buf) {
     int64_t now=now_ms(CLOCK_MONOTONIC);
     if (route(buf,"POST /lock")) {
-        if (authorized(buf)) token[0]=0;
-        strcpy(cookie,"Set-Cookie: __Host-guardian=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0\r\n");
+        if (authorized(buf)) lock_session();
         return reply(200,"{}");
     }
     if (now<blocked) return reply(429,"Wait");
@@ -60,9 +73,8 @@ static void access_request(char *buf) {
 #endif
         return reply(200,"{}");
     }
-    const char *p=strcasestr(buf,"\r\nX-Pin: ");
-    if (!p || strspn(p+9,"0123456789")!=6 || strncmp(p+15,"\r\n",2)) return denied();
-    p+=9;
+    const char *p=request_pin(buf);
+    if (!p) return denied();
     if (!CHILD && route(buf,"POST /profiles")) {
         if (pair_end<=now || mbedtls_ct_memcmp(p,pairing,6) || parent_id!=current_user()) return denied();
         nchoices=profiles(choices);
@@ -92,8 +104,7 @@ static void access_request(char *buf) {
         if (current_user()!=parent_id || persist(next)) return reply(503,"Save failed");
         tick();
     } else {
-        unsigned char hash[32];
-        if (!route(buf,"POST /login") || pin_hash(p,&next,hash) || mbedtls_ct_memcmp(hash,next.hash,32)) return denied();
+        if (!route(buf,"POST /login") || !correct_pin(p)) return denied();
     }
     failures=0;
     if (issue(remember?43200:900)) return reply(503,"Session unavailable");

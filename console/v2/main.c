@@ -30,6 +30,7 @@
 #define FILEPATH "/data/guardian-v2.bin"
 #define DEVICE "PS5"
 extern int sceUserServiceInitialize(void *);
+extern int sceUserServiceTerminate(void);
 extern int sceUserServiceGetForegroundUser(int *);
 extern int sceKernelOpenEventFlag(int *, const char *);
 extern int sceKernelPollEventFlag(int, uint64_t, uint32_t, uint64_t *);
@@ -40,9 +41,14 @@ extern int sceKernelGetAppInfo(pid_t, void *);
 #include <mbedtls/sha256.h>
 #define CAP 256
 #define TAG 0x47553201u
+enum { CONNECT_SETUP, CONNECT_ALWAYS, CONNECT_NOTIFY };
+
 typedef struct {
     uint32_t tag,revision;
     int wd,we,days[7],bonus,overrun_ms;
+    // Reuse four checksummed alignment bytes in v2.0.0 without shifting
+    // existing fields. Unmarked legacy padding means first setup only.
+    unsigned char connect,connect_mark[3];
     int64_t day,used_ms;
     int child,adult,enabled,zone;
     unsigned char salt[16],hash[32];
@@ -50,6 +56,8 @@ typedef struct {
     char titles[CAP][10],allow[CAP+1];
     unsigned char checksum[32];
 } Rules;
+_Static_assert(offsetof(Rules,connect)==52 && offsetof(Rules,day)==56 &&
+               offsetof(Rules,checksum)==2957 && sizeof(Rules)==2992,"v2 rules layout");
 static Rules rules={.tag=TAG,.revision=1,.wd=-1,.we=-1,.days={-2,-2,-2,-2,-2,-2,-2}};
 #define CHILD rules.child
 #define ADULT rules.adult
@@ -73,6 +81,8 @@ static int valid(const Rules *r) {
     return 1;
 }
 static int persist(Rules next) {
+    if (next.connect>CONNECT_NOTIFY) return -1;
+    memcpy(next.connect_mark,"GQR",3);
     if (!valid(&next) || mbedtls_sha256((unsigned char *)&next,offsetof(Rules,checksum),next.checksum,0)) return -1;
     const char *tmp=FILEPATH ".tmp";
     int fd=open(tmp,O_CREAT|O_WRONLY|O_TRUNC|O_NOFOLLOW,0600);
@@ -91,10 +101,13 @@ static int load(void) {
     close(fd);
     if (!ok || !valid(&saved) || mbedtls_sha256((unsigned char *)&saved,offsetof(Rules,checksum),sum,0) ||
         memcmp(saved.checksum,sum,sizeof sum)) return -1;
+    if (memcmp(saved.connect_mark,"GQR",3)) saved.connect=CONNECT_SETUP;
+    if (saved.connect>CONNECT_NOTIFY) return -1;
     rules=saved;
     return 0;
 }
 #include "discovery.h"
+static int stopping;
 #include "runtime.h"
 #include "transport.h"
 #include "access.h"
@@ -102,11 +115,11 @@ static void state(void) {
     static char json[73728];
     const int *d=rules.days;
     int size=snprintf(json,sizeof json,
-        "{\"version\":\"2.0.0\",\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
+        "{\"version\":\"2.0.1\",\"connect\":%u,\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
         "\"activeName\":%s,\"childName\":%s,\"adultName\":%s,\"avatars\":{\"child\":\"/avatar/child\",\"adult\":\"/avatar/adult\"},\"today\":%d,\"days\":[%d,%d,%d,%d,%d,%d,%d],"
         "\"profile\":\"%s\",\"focus\":\"%s\",\"gameIndex\":%d,\"game\":%s,\"device\":\"" DEVICE "\","
         "\"used\":%lld,\"weekend\":%s,\"wd\":%d,\"we\":%d,\"allow\":\"%s\",\"rev\":%u,\"zone\":%d,\"full\":%d,\"names\":[",
-        (long long)(counted_ms()/1000),grant_room(),rules.bonus,daily_limit(),enforce,suspend_app!=NULL && mapped(),suspend_error,notice_result,notice_route,
+        (unsigned)rules.connect,(long long)(counted_ms()/1000),grant_room(),rules.bonus,daily_limit(),enforce,suspend_app!=NULL && mapped(),suspend_error,notice_result,notice_route,
         profile_names[role],profile_names[1],profile_names[2],today,
         d[0],d[1],d[2],d[3],d[4],d[5],d[6],
         roles[role],states[focus],game,game>=0?names[game]:"null",(long long)rules.used_ms/1000,
@@ -167,6 +180,22 @@ static void dashboard(char *buf) {
     if (!strcasestr(buf,"\r\nX-Guardian: v2\r\n")) return reply(403,"Forbidden");
     if (!CHILD || route(buf,"POST /login") || route(buf,"POST /lock")) return access_request(buf);
     if (!authorized(buf)) return reply(403,"Locked");
+    if (route(buf,"POST /stop")) {
+        // A remembered browser still needs the parent PIN to end monitoring.
+        if (now_ms(CLOCK_MONOTONIC)<blocked) return reply(429,"Wait");
+        const char *pin=request_pin(buf);
+        if (!pin || !correct_pin(pin)) return denied();
+        failures=0;
+        stopping=1;
+        tick();
+        if (fault || persist(rules)) {
+            stopping=0;
+            return reply(503,"Save failed");
+        }
+        disarm();
+        lock_session();
+        return reply(200,"{\"stopping\":true}");
+    }
     if (route(buf,"GET /state")) return state();
     if (route(buf,"POST /scan")) {
         scan();
@@ -211,6 +240,12 @@ static void dashboard(char *buf) {
             if (sscanf(tail,"/%5d%n",&next.days[i],&n)!=1 || !n) return reply(400,"Invalid day");
             tail+=n;
         }
+        // Older dashboards omit the mode. Preserve the current preference.
+        if (*tail=='/') {
+            if (tail[1]<'0' || tail[1]>'2') return reply(400,"Invalid Connect mode");
+            next.connect=tail[1]-'0';
+            tail+=2;
+        }
         if (strncmp(tail," HTTP/1.1\r\n",11)) return reply(400,"Invalid");
         next.revision++;
         if (scheduled(&next)!=scheduled(&rules)) next.bonus=next.overrun_ms=0;
@@ -225,7 +260,10 @@ static int local_network(struct in_addr a) {
     unsigned ip=ntohl(a.s_addr);
     return ip>>24==10 || ip>>20==0xac1 || ip>>16==0xc0a8 || ip>>24==127;
 }
-static void serve(int fd) {
+#include "qr_icon.h"
+#include "tv.h"
+#include "connect.h"
+static void serve(int fd,struct in_addr peer) {
     struct sockaddr_in addr;
     socklen_t size=sizeof addr;
     char ip[32],host[80];
@@ -233,6 +271,12 @@ static void serve(int fd) {
         !inet_ntop(AF_INET,&addr.sin_addr,ip,sizeof ip)) return;
     snprintf(host,sizeof host,"\r\nHost: %s:8765\r\n",ip);
     deadline=now_ms(CLOCK_MONOTONIC)+2500;
+    unsigned char first;
+    if (recv(fd,&first,1,MSG_PEEK)!=1) return;
+    if (first>='A' && first<='Z') {
+        if (addr.sin_addr.s_addr==htonl(INADDR_LOOPBACK) && peer.s_addr!=addr.sin_addr.s_addr) return;
+        return redirect_browser(fd,ip,host);
+    }
     if (mbedtls_ssl_session_reset(&channel)) return;
     mbedtls_ssl_set_bio(&channel,&fd,transmit,receive,NULL);
     if (mbedtls_ssl_handshake(&channel)) return;
@@ -264,7 +308,7 @@ static void stage(const char *name, int err) {
     int fd=open(FILEPATH ".startup",O_WRONLY|O_NOFOLLOW|O_CREAT|O_TRUNC,0600);
     if (fd<0) return;
     char line[96];
-    int len=snprintf(line,sizeof line,"Guardian v2.0.0 %s %d%s%s\n",name,err,
+    int len=snprintf(line,sizeof line,"Guardian v2.0.1 %s %d%s%s\n",name,err,
         fingerprint[0]?" SHA-256 prefix ":"",fingerprint);
     if (len>0 && (size_t)len<sizeof line) (void)write(fd,line,len);
     close(fd);
@@ -279,7 +323,7 @@ static char host[32]="PS5-IP";
 static void select_address(void) {
 #ifdef __APPLE__
     dashboard_ip.s_addr=htonl(INADDR_LOOPBACK);
-    (void)host;
+    strcpy(host,"127.0.0.1");
 #else
     struct ifaddrs *list=NULL;
     if (!getifaddrs(&list)) {
@@ -294,18 +338,38 @@ static void select_address(void) {
 #endif
 }
 
+#ifndef __APPLE__
+static char connect_debug[160];
+static int debug_connect(const char *body) {
+    (void)body;
+    return debug_notice(connect_debug);
+}
+#endif
+
 // Autoload may occur before a user signs in. Wait for a local display.
 static void announce(void) {
     static int done;
     if (done) return;
+    if (!dashboard_ip.s_addr) return;
+    char url[48];
+    snprintf(url,sizeof url,"https://%s:8765/",host);
 #ifdef __APPLE__
+    if (!save_qr(url)) abort();
+    open_tv(current_user(),url);
     puts(fingerprint); fflush(stdout);
 #else
-    if (current_user()<=0) return;
-    char message[180];
-    snprintf(message,sizeof message,"SHA-256 %s  https://%s:8765  %s",fingerprint,host,
+    int target=current_user();
+    if (target<=0) return;
+    char title[64],body[96];
+    snprintf(title,sizeof title,"\"%s\"",url);
+    snprintf(body,sizeof body,"SHA-256 %s  %s",fingerprint,
         fault?"Review storage":!CHILD?"Parent setup required":enforce?"Suspension on":"Monitoring only");
-    notify(message,-1,0);
+    int qr_ready=save_qr(url);
+    enum NoticeIcon icon=have_icon ? SHIELD_ICON : DEFAULT_ICON;
+    snprintf(connect_debug,sizeof connect_debug,"%s  %s",url,body);
+    notice_result=deliver_notice(target,title,body,native_send,icon,sceUserServiceGetForegroundUser,debug_connect);
+    if (notice_result && current_user()!=target) return;
+    if (qr_ready) open_tv(target,url);
 #endif
     done=1;
 }
@@ -347,15 +411,22 @@ int main(void) {
     (void)shield_png;
 #endif
     if (!fault) scan();
-    select_address();
-    if (tls_init()) return fail("tls");
-    tick();
-    stage(fault ? "review" : "ready",0);
-    announce();
-    int64_t next=now_ms(CLOCK_MONOTONIC)+850;
+    stage("waiting-for-network",0);
+    int64_t next=0;
     for (;;) {
         if (now_ms(CLOCK_MONOTONIC)>=next) {
-            tick(); announce(); next=now_ms(CLOCK_MONOTONIC)+850;
+            tick();
+            // Autoload can beat DHCP. Keep accounting while waiting for a
+            // real address to use in the certificate, notification and QR.
+            if (!dashboard_ip.s_addr) {
+                select_address();
+                if (dashboard_ip.s_addr) {
+                    if (tls_init()) return fail("tls");
+                    stage(fault ? "review" : "ready",0);
+                }
+            }
+            announce();
+            next=now_ms(CLOCK_MONOTONIC)+850;
         }
         struct pollfd wait = { .fd=server, .events=POLLIN };
         int ready=poll(&wait,1,900);
@@ -364,14 +435,34 @@ int main(void) {
         if (!(wait.revents & POLLIN)) { stage("poll-events",wait.revents); return 4; }
         struct sockaddr_in peer={0};
         socklen_t size=sizeof peer;
-        int fd=accept(server,(struct sockaddr *)&peer,&size);
+        int fd;
+#ifdef __APPLE__
+        // Inject one aborted accept while a real loopback request is queued.
+        static int injected;
+        if (!injected && getenv("GUARDIAN_TEST_ABORT_ACCEPT")) {
+            injected=1;
+            fputs("accept aborted\n",stderr);
+            fd=-1;
+            errno=ECONNABORTED;
+        } else
+#endif
+            fd=accept(server,(struct sockaddr *)&peer,&size);
         if (fd<0) {
-            if (errno==EAGAIN || errno==EINTR || errno==EWOULDBLOCK) continue;
+            // A client can disconnect between poll and accept. Only that
+            // connection is lost. Keep the listener and family timer running.
+            if (errno==ECONNABORTED || errno==EAGAIN || errno==EINTR || errno==EWOULDBLOCK) continue;
             return fail("accept");
         }
         setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout);
         setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof timeout);
-        if (local_network(peer.sin_addr)) serve(fd);
+        if (dashboard_ip.s_addr && local_network(peer.sin_addr)) serve(fd,peer.sin_addr);
         close(fd);
+        if (stopping) break;
     }
+    close(server);
+    stage("stopped",0);
+#ifndef __APPLE__
+    sceUserServiceTerminate();
+#endif
+    return 0;
 }

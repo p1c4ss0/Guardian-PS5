@@ -176,6 +176,17 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 <div class="person"><span id="adultPhoto" class="photo"></span><div><b id="adultName"></b><em id="adultActive" hidden>Active</em><small>Adult · Unrestricted</small><small>Playtime is not counted</small></div></div></section>
 <section><div class="line"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="m14 17 3 3 5-6"/></svg>Approved games</h2><span id="count"></span></div><p class="sub">Mark approved games for the child profile.</p><div id="list"></div></section>
 </div></div>
+<section id="connectSettings" hidden style="margin-top:18px">
+<h2>Guardian Connect</h2>
+<label for="connectMode">Large QR code on TV</label>
+<select id="connectMode" aria-describedby="connectHelp" style="display:block;width:100%;margin:10px 0;background:#212326;color:var(--ink);border:1px solid var(--edge);border-radius:9px;padding:12px;font:inherit">
+<option value="0">First setup only</option>
+<option value="1">Every startup</option>
+<option value="2">Notifications only</option>
+</select>
+<small id="connectHelp"></small>
+<small>The shield notification shows the dashboard address. These preferences only control automatic opening at startup.</small>
+</section>
 <section id="alerts" style="margin-top:18px" hidden><h2>PS5 notifications</h2>
 <small>During child play, Guardian warns about unapproved games and daily time remaining at 10, 5 and 1 minute, then at zero.</small>
 <label class="row">Suspend restricted games<input type="checkbox" id="enforce" disabled></label>
@@ -468,6 +479,18 @@ function render(s){
  updateTime(s,stale);family(s,stale);
  if($('msg').textContent==='Dashboard unavailable') $('msg').textContent=dirty?'Unsaved changes':'';
  if(dirty||rev===s.rev)return;
+ $('connectSettings').hidden=!beta||!Number.isInteger(s.connect);
+ if(!$('connectSettings').hidden){
+   $('connectMode').value=String(s.connect);
+   $('connectMode').oninput=()=>{
+     $('connectHelp').textContent=[
+       'Opens before pairing. This PS5 is already paired, so it won’t open again.',
+       'Opens when Guardian starts on the parent profile at Home with games closed.',
+       'Keeps the PS5 browser closed.'
+     ][Number($('connectMode').value)]
+   };
+   $('connectMode').oninput()
+ }
  rev=s.rev;$('wd').value=s.wd<0?'':s.wd;$('we').value=s.we<0?'':s.we;
  $('list').replaceChildren();
  s.names.forEach((name,i)=>{let label=document.createElement('label'),box=document.createElement('input');
@@ -488,7 +511,7 @@ async function loadCovers(){
  }catch{ /* The text list still works offline. */ }
 }
 async function sync(path='/state'){
- if(!key||busy)return;
+ if(!key||busy||(beta&&$('stopDialog').open))return;
  busy=true;
  try{
  const r=await fetch(path,{method:path==='/state'?'GET':'POST',headers:{'X-Guardian':key},cache:'no-store',signal:AbortSignal.timeout(6500)});
@@ -519,8 +542,9 @@ $('panel').onsubmit=async e=>{e.preventDefault();if(trialRunning){$('msg').textC
 const n=id=>$(id).value===''?-1:Number($(id).value);
 const request=consoleRules&&available&&$('enforce').checked;
 if(request&&!enabled&&!confirm(beta?'Enable persistent suspension for this child? A restricted game may be interrupted immediately.':'Enable experimental suspension for the child until Guardian restarts? This could interrupt a game now.')){$('enforce').checked=false;return}
-const path=['/rules',rev,n('wd'),n('we'),mask()].join('/')+(consoleRules?(request?'/1':'/0'):'')+(overrides?'/'+overrides.join('/'):'');
-const controls=[...$('panel').querySelectorAll('input,button')];controls.forEach(x=>x.disabled=true);
+const path=['/rules',rev,n('wd'),n('we'),mask()].join('/')+(consoleRules?(request?'/1':'/0'):'')+(overrides?'/'+overrides.join('/'):'')+
+ ($('connectSettings').hidden?'':'/'+$('connectMode').value);
+const controls=[...$('panel').querySelectorAll('input,button,select')];controls.forEach(x=>x.disabled=true);
 await sync(path);controls.forEach(x=>x.disabled=false);updateButtons();$('save').disabled=!dirty};
-if(beta)onboarding();else sync();setInterval(()=>sync(),3000);
+if(beta)onboarding();else sync();const pollTimer=setInterval(()=>sync(),3000);
 </script></html>

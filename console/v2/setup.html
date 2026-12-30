@@ -6,9 +6,22 @@
 #entry select{background:#212326;border:1px solid var(--edge);border-radius:9px;padding:10px;max-width:65%;font:inherit}
 #entry input[type=password]{letter-spacing:.16em}
 #entry input::placeholder{letter-spacing:normal}
+#entry details{margin-top:16px;font-size:14px;line-height:1.5}
+#entry summary{cursor:pointer}
 #problem{color:#ffaf91;margin-top:12px}
-#actions{display:flex;justify-content:flex-end;gap:10px;margin-bottom:16px}
+#actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-bottom:16px}
 #actions button{background:#242629;color:var(--ink);padding:8px 14px;font-size:13px}
+#actions #stopGuardian{color:#ffb39e}
+#stopDialog{width:min(400px,92vw);border:1px solid var(--edge);border-radius:18px;background:var(--card);color:var(--ink);padding:24px}
+#stopDialog::backdrop{background:#000b}
+#stopDialog p{margin:14px 0;color:#c2c5ca}
+#stopDialog .field{margin:8px 0}
+#stopDialog #stopError{color:#ffb39e}
+#stopDialog button{padding:11px 14px}
+#cancelStop{background:#292b30;color:var(--ink)}
+#confirmStop:enabled{background:#ffb39e;color:#32160e}
+#stopped{max-width:440px;margin:8vh auto}
+#stopped p{margin:14px 0}
 </style>
 <form id="entry" hidden><section>
 <h2 id="heading">Parent access</h2>
@@ -21,12 +34,26 @@
 <label class="field" id="repeatField" hidden><input id="repeat" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN" autocomplete="new-password"></label>
 <label id="trust" class="row" hidden>Trust this browser for up to 12 hours<input type="checkbox" id="remember"></label>
 <button id="next">Continue</button><p id="problem" role="alert"></p>
+<details><summary>Connection help</summary>
+<p>Bookmark <strong id="address"></strong> on your own device. If it stops working, connect to the same home network and check the address in the latest Guardian notification.</p>
+<p>Each launch creates a new certificate. Check the first 16 characters of its SHA-256 fingerprint against the TV before continuing. Keep your PIN and TV code private.</p>
+</details>
 </section></form>
-<div id="actions" hidden><button id="scan">Refresh games</button><button id="lock">Lock dashboard</button></div>
+<div id="actions" hidden><button id="scan">Refresh games</button><button id="lock">Lock dashboard</button><button id="stopGuardian">Stop Guardian</button></div>
+<dialog id="stopDialog" aria-labelledby="stopHeading" aria-describedby="stopHelp">
+<form id="stopForm">
+<h2 id="stopHeading">Stop Guardian?</h2>
+<p id="stopHelp">Playtime tracking, warnings and game restrictions will stop until Guardian starts again. Your rules and recorded time will be saved.</p>
+<label>Parent PIN<span class="field"><input id="stopPin" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="6-digit PIN"></span></label>
+<p id="stopError" role="alert"></p>
+<div class="line"><button type="button" id="cancelStop">Cancel</button><button id="confirmStop">Stop Guardian</button></div>
+</form></dialog>
+<section id="stopped" hidden role="status"><h2>Guardian is shutting down</h2><p>Your rules and playtime were saved. Monitoring and restrictions will resume according to your saved settings when Guardian starts again.</p><small>Before launching a new build, check that Guardian.elf has disappeared from PS5Upload. Reload this page after restarting Guardian.</small></section>
 <script>
 async function onboarding(){
  const get=id=>document.getElementById(id);
  const zone=-new Date().getTimezoneOffset();
+ get('address').textContent=location.origin+'/';
  let step;
  function show(next){
    step=next;
@@ -52,6 +79,41 @@ async function onboarding(){
    return r.json()
  }
  get('lock').onclick=async()=>{try{await post('lock');location.reload()}catch{alert('Lock failed. Check the connection.')}};
+ const dialog=get('stopDialog'), pin=get('stopPin'), submit=get('confirmStop');
+ get('stopGuardian').onclick=()=>{
+   if(dirty)return alert('Save your changes before stopping Guardian.');
+   if(busy)return alert('Guardian is updating. Try again in a moment.');
+   get('stopError').textContent='';
+   dialog.showModal();
+   pin.focus()
+ };
+ dialog.onclose=()=>{pin.value=''};
+ dialog.oncancel=e=>{if(submit.disabled)e.preventDefault()};
+ get('cancelStop').onclick=()=>dialog.close();
+ get('stopForm').onsubmit=async e=>{
+   e.preventDefault();
+   if(busy||dirty||submit.disabled)return;
+   busy=submit.disabled=get('cancelStop').disabled=true;
+   get('stopError').textContent='Saving playtime…';
+   try{
+     const attempt=fetch('/stop',{method:'POST',headers:{'X-Guardian':'v2','X-Pin':pin.value},signal:AbortSignal.timeout(10000)});
+     pin.value='';
+     const r=await attempt;
+     if(!r.ok){
+       get('stopError').textContent=r.status===403?'Check your PIN or reload to unlock again.':r.status===429?'Too many attempts. Wait five minutes.':'Guardian could not save. Check storage and the PS5 clock before trying again.';
+       return
+     }
+     if(!(await r.json()).stopping)throw Error();
+     key='';clearInterval(frameTimer);clearInterval(pollTimer);
+     get('panel').hidden=get('actions').hidden=true;
+     get('mode').textContent='Stopping';get('stamp').textContent='';
+     dialog.close();get('stopped').hidden=false
+   }catch{
+     get('stopError').textContent='Stop not confirmed. Check PS5Upload before launching another copy.'
+   }finally{
+     busy=submit.disabled=get('cancelStop').disabled=false
+   }
+ };
  get('scan').onclick=()=>dirty?alert('Save changes before refreshing games.'):sync('/scan');
  get('entry').onsubmit=async e=>{
    e.preventDefault();get('next').disabled=true;get('problem').textContent='';
@@ -72,10 +134,16 @@ async function onboarding(){
    finally{get('next').disabled=false}
  };
  try{
-   const r=await fetch('/status');
-   if(!r.ok)throw Error();
+   const r=await fetch('/status',{cache:'no-store'});
+   if(!r.ok)throw Error(r.status===503?'Check the PS5 clock and Guardian storage, then reload.':'');
    const state=await r.json();
    if(state===2)open();else show(state?'login':'pair')
- }catch{show('login');get('problem').textContent='Check Guardian storage, clock and connection.'}
+ }catch(err){
+   get('entry').hidden=false;
+   get('heading').textContent='Guardian unavailable';
+   get('help').textContent=err.message.startsWith('Check the PS5')?err.message:'Check your Wi-Fi and the latest address on your PS5.';
+   get('next').textContent='Try again';
+   get('entry').onsubmit=e=>{e.preventDefault();location.reload()}
+ }
 }
 </script>

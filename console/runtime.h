@@ -1,3 +1,6 @@
+#ifdef GUARDIAN_V2
+static int shell_focused;
+#endif
 #ifndef __APPLE__
 static int screen(unsigned *owner) {
     static int event = -1;
@@ -18,6 +21,9 @@ static void observe(void) {
     game=-1;
     if (sceUserServiceGetForegroundUser(&first) || first <= 0) return;
     int have_focus = screen(&before);
+#ifdef GUARDIAN_V2
+    shell_focused=0;
+#endif
     int mib[] = {CTL_KERN,KERN_PROC,KERN_PROC_PROC,0};
     size_t len=0;
     if (sysctl(mib,4,NULL,&len,NULL,0) || !len || len > 16777216) return;
@@ -34,6 +40,10 @@ static void observe(void) {
         struct { uint32_t id, reserved[3]; char title[16]; char padding[224]; } info = {0};
         if (p->ki_pid <= 0 || sceKernelGetAppInfo(p->ki_pid,&info)) continue;
         count++;
+#ifdef GUARDIAN_V2
+        if (info.id==before && (size_t)p->ki_structsize>=offsetof(struct kinfo_proc,ki_comm)+sizeof "SceShellUI" &&
+            !memcmp(p->ki_comm,"SceShellUI",sizeof "SceShellUI")) shell_focused=1;
+#endif
         info.title[15]=0;
         if (strncmp(info.title,"PPSA",4) && strncmp(info.title,"CUSA",4)) continue;
 #ifdef GUARDIAN_V2
@@ -60,6 +70,8 @@ static void observe(void) {
 static void observe(void) {
     (void)ids; role=1; game=0; focus=1; app=1;
 #ifdef GUARDIAN_V2
+    shell_focused=!access("home",F_OK);
+    if (shell_focused) { focus=3; game=-1; app=0; }
     if (!access("adult",F_OK)) role=2;
     if (!access("unmapped",F_OK)) role=0;
     if (!access("background",F_OK)) focus=2;
@@ -199,7 +211,7 @@ static void tick(void) {
     if (!rules.child || fault) { disarm(); return; }
     if (!mapped()) {
         disarm(); role=focus=app=0; game=-1;
-        if (active && persist(rules)) fault=1;
+        if (active && !stopping && persist(rules)) fault=1;
         previous=active=0;
         return;
     }
@@ -221,6 +233,13 @@ static void tick(void) {
     unsigned current = role==1 && focus==1 ? app : 0;
     if (current && current==active && dt<=5000)
         rules.used_ms += dt < wall%86400000 ? dt : wall%86400000;
+#ifdef GUARDIAN_V2
+    // Stop takes a final sample and persists it without triggering suspension.
+    if (stopping) {
+        previous=now; last_wall=wall; active=current;
+        return;
+    }
+#endif
     if (!saved || (active && (active!=current || now-saved>=15000))) {
         if (persist(rules)) fault=1;
         saved=now;

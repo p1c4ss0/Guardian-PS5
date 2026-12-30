@@ -35,12 +35,14 @@ if not host:
 
 def compile_unit(path):
     target = obj / (path.stem+".o")
-    if not target.exists() or target.stat().st_mtime < max(x.stat().st_mtime for x in [path,src/"tls_config.h",Path(__file__)]):
+    if not target.exists() or target.stat().st_mtime < max(x.stat().st_mtime for x in [path,src/"tls_config.h",src/"qr/qrcodegen.h",Path(__file__)]):
         subprocess.run(flags+["-c",str(path),"-o",str(target)],check=True)
     return str(target)
 
 with ThreadPoolExecutor(5) as pool:
     objects = list(pool.map(compile_unit,sorted((tls/"library").glob("*.c"))))
+# Vendored Project Nayuki QR Code generator 1.8.0 (MIT).
+objects.append(compile_unit(src/"qr"/"qrcodegen.c"))
 icon = Path("console/shield.png").read_bytes()
 page = Path("console/index.html").read_text().replace("<!-- onboarding -->",(src/"setup.html").read_text())
 (obj/"assets.h").write_text("static const unsigned char shield_png[]={"+",".join(map(str,icon))+"};\nstatic const char page[]="+json.dumps(page,ensure_ascii=False)+";\n")
@@ -51,5 +53,5 @@ if host:
 else:
     subprocess.run([".build/tools/ziglang/zig","ld.lld","-m","elf_x86_64","-pie","-T",str(sdk/"ldscripts/elf_x86_64.x"),
                     "--gc-sections","--eh-frame-hdr","-z","max-page-size=0x4000","--hash-style=gnu","-L",str(lib),
-                    str(lib/"crt1.o"),main,*objects,"-lc","-lSceUserService","-lkernel_web","-lSceLibcInternal","-lSceNet","-lSceRandom",
+                    str(lib/"crt1.o"),main,*objects,"-lc","-lSceUserService","-lSceSystemService","-lkernel_web","-lSceLibcInternal","-lSceNet","-lSceRandom",
                     "-o",str(out/"Guardian.elf")],check=True)
