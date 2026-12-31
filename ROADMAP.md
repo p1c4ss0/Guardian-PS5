@@ -1,6 +1,6 @@
 # Guardian roadmap
 
-[Suggest a feature](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml) · [All milestones](https://github.com/p1c4ss0/Guardian-PS5/milestones)
+[Live project board](https://github.com/users/p1c4ss0/projects/4) · [Suggest a feature](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml) · [All milestones](https://github.com/p1c4ss0/Guardian-PS5/milestones)
 
 Open a request to follow progress or add a 👍. Milestones are targets and may change.
 
