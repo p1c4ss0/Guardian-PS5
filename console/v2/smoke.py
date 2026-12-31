@@ -290,7 +290,7 @@ with tempfile.TemporaryDirectory() as folder:
                 request("setup/0/1/330","012345")
                 s=request("state")
                 assert s["tile"] in ("waiting","installing","unavailable")
-                assert s["version"]=="2.1.0" and s["connect"]==0
+                assert s["version"]=="2.2.0" and s["connect"]==0
                 assert s["childName"]=="River" and not s["enforce"] and s["allow"]=="0"*42
                 assert s["names"][1]=='Example "Racing"'
                 assert request(s["avatars"]["child"][1:])==icon

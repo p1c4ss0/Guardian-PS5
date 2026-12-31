@@ -1,4 +1,4 @@
-# Guardian 2.1.0 • Third-party notices
+# Guardian 2.2.0 • Third-party notices
 
 Guardian is distributed under the GNU General Public License, version 3 only (GPL-3.0-only). See [LICENSE](LICENSE). The upstream components retain their own notices and licenses. This software comes without warranty.
 
@@ -62,9 +62,13 @@ Project Nayuki QR Code generator 1.8.0 is included in the source archive under t
  */
 ```
 
+## SQLite
+
+The ELF includes the public-domain [SQLite 3.50.4 amalgamation](https://www.sqlite.org/2025/sqlite-amalgamation-3500400.zip). The build script pins its archive digest and specifies the compiler flags.
+
 ## Corresponding source
 
-Download [Guardian source and build scripts](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/Guardian-v2.1.0-source.zip) and the exact upstream sources below. The SDK archive includes its runtime, library sources, headers, license texts and build scripts.
+Download [Guardian source and build scripts](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.0/Guardian-v2.2.0-source.zip) and the exact upstream sources below. The SDK archive includes its runtime, library sources, headers, license texts and build scripts.
 
 - [PS5 payload SDK source archive](https://codeload.github.com/ps5-payload-dev/sdk/tar.gz/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0)
 - [Mbed TLS source archive](https://codeload.github.com/Mbed-TLS/mbedtls/tar.gz/refs/tags/v3.6.8)

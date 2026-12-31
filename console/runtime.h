@@ -45,10 +45,16 @@ static void observe(void) {
             !memcmp(p->ki_comm,"SceShellUI",sizeof "SceShellUI")) shell_focused=1;
 #endif
         info.title[15]=0;
-        if (strncmp(info.title,"PPSA",4) && strncmp(info.title,"CUSA",4)) continue;
 #ifdef GUARDIAN_V2
+        if (!title_id(info.title) || !info.id) continue;
+        // A resident background app must not obscure the focused title.
+        if(!standard_game(info.title) && (!have_focus || info.id!=before)) continue;
         int match=discover(info.title);
+        if(match<0) continue;
+        if(found>=0 && id==before && info.id!=before) continue;
+        if(have_focus && info.id==before && id!=before) found=-1;
 #else
+        if (strncmp(info.title,"PPSA",4) && strncmp(info.title,"CUSA",4)) continue;
         int match=-1;
         for (int i=0;i<N;i++) if (!strcmp(info.title,ids[i])) match=i;
 #endif
@@ -72,6 +78,10 @@ static void observe(void) {
 #ifdef GUARDIAN_V2
     shell_focused=!access("home",F_OK);
     if (shell_focused) { focus=3; game=-1; app=0; }
+    if (!access("emulator",F_OK)) {
+        game=discover("EMUL00001");
+        app=2;
+    }
     if (!access("adult",F_OK)) role=2;
     if (!access("unmapped",F_OK)) role=0;
     if (!access("background",F_OK)) focus=2;
@@ -153,6 +163,9 @@ static void check_rules(unsigned current) {
     static Alerts alerts;
 #endif
     int limit=daily_limit();
+#ifdef GUARDIAN_V2
+    if(untimed(game)) limit=-1;
+#endif
     int64_t used=counted_ms();
     Alerts *active=&alerts;
 #ifdef GUARDIAN_EXPERIMENTAL_SUSPENSION
@@ -188,6 +201,10 @@ static void check_rules(unsigned current) {
         char summary[96];
         const char *prefix=launch ? "Playing." : "Welcome!";
         int64_t left=(int64_t)daily_limit()*60000-counted_ms();
+#ifdef GUARDIAN_V2
+        if (launch && untimed(game)) snprintf(summary,sizeof summary,"Playing. This app is untimed.");
+        else
+#endif
         if (daily_limit()<0) snprintf(summary,sizeof summary,"%s No daily limit.",prefix);
         else snprintf(summary,sizeof summary,"%s %lld min left today.",prefix,
                       left>0 ? (long long)((left+59999)/60000) : 0LL);
@@ -229,7 +246,7 @@ static void tick(void) {
     owner=access("second",F_OK)?22:33;
 #endif
     int index=child_slot(owner);
-    if(index<0) index=slot;
+    if(index<0) index=present_slot(slot);
     if(index!=slot) {
         warnings[slot].previous=warnings[slot].session=0;
         // Keep the clock continuity check across a change of child.
@@ -268,16 +285,20 @@ static void tick(void) {
     if (day!=rules.day) { new_day(day); saved=0; }
 #endif
     unsigned current = role==1 && focus==1 ? app : 0;
-    if (current && current==active && dt<=5000)
+    unsigned billable=current;
+#ifdef GUARDIAN_V2
+    if (untimed(game)) billable=0;
+#endif
+    if (billable && billable==active && dt<=5000)
         rules.used_ms += dt < wall%86400000 ? dt : wall%86400000;
 #ifdef GUARDIAN_V2
     // Stop takes a final sample and persists it without triggering suspension.
     if (stopping) {
-        previous=now; last_wall=wall; active=current;
+        previous=now; last_wall=wall; active=billable;
         return;
     }
 #endif
-    if (!saved || (active && (active!=current || now-saved>=15000))) {
+    if (!saved || (active && (active!=billable || now-saved>=15000))) {
         if (persist(rules)) fault=1;
         saved=now;
     }
@@ -289,5 +310,5 @@ static void tick(void) {
         if (persist(rules)) fault=1;
     }
 #endif
-    previous=now; last_wall=wall; active=current;
+    previous=now; last_wall=wall; active=billable;
 }

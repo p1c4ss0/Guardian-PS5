@@ -11,13 +11,38 @@ static void quote(char *dst,size_t cap,const char *src) {
 }
 static char names[CAP][256],profile_names[3][160]={"null","null","null"};
 static int full;
+enum { PS5_GAME, PS4_GAME, HOMEBREW, MEDIA, OTHER, SHORTCUT, MISSING };
+static unsigned char kind[CAP];
+static int catalog_open(void);
+static int catalog_lookup(const char *);
+static void catalog_close(void);
+static int standard_game(const char *s) {
+    return (!strncmp(s,"PPSA",4)||!strncmp(s,"CUSA",4)) && strspn(s+4,"0123456789")==5;
+}
+// Nonstandard titles must have a user installation. App metadata alone
+// can also describe services and previously removed applications.
+static int installed(const char *title) {
+#ifdef __APPLE__
+    const char *roots[]={"apps"};
+#else
+    const char *roots[]={"/user/app","/mnt/ext0/user/app","/mnt/ext1/user/app"};
+#endif
+    for(size_t i=0;i<sizeof roots/sizeof *roots;i++) {
+        char path[128]; struct stat st;
+        snprintf(path,sizeof path,"%s/%s/eboot.bin",roots[i],title);
+        if(!lstat(path,&st) && S_ISREG(st.st_mode) && st.st_size>0) return 1;
+    }
+    return 0;
+}
 #ifndef __APPLE__
+#define APP_ROOT "/user/app"
 #define META "/user/appmeta"
 #define SYSTEM_META "/system_data/priv/appmeta"
 #define PROFILE_CACHE "/system_data/priv/cache/profile"
 extern int sceUserServiceGetRegisteredUserIdList(void *);
 extern int sceUserServiceGetUserName(int,char *,size_t);
 #else
+#define APP_ROOT "apps"
 #define META "appmeta"
 #define SYSTEM_META "system-meta"
 #define PROFILE_CACHE "profile"
@@ -50,19 +75,38 @@ static int sfo_title(int i,const char *root) {
     }
     return 0;
 }
+static int homebrew_name(const char *name) {
+    // Some community apps use game IDs. Names only affect presentation.
+    const char *known[]={"BlackBox","ProsperoStore","Padrino Store","Pegasus DL+","SpeedBreaker"};
+    for(size_t k=0;k<sizeof known/sizeof *known;k++)
+        if(!strcasecmp(name,known[k])) return 1;
+    return 0;
+}
 static void title_name(int i) {
     char path[128];
+    kind[i]=standard_game(ids[i])?(ids[i][0]=='P'?PS5_GAME:PS4_GAME):OTHER;
+    // A catalog entry without an executable cannot be treated as a game.
+    if(kind[i]==OTHER && !installed(ids[i])) kind[i]=SHORTCUT;
     quote(names[i],sizeof names[i],ids[i]);
     if (!strncmp(ids[i],"CUSA",4) && !sfo_title(i,META))
         sfo_title(i,SYSTEM_META);
     snprintf(path,sizeof path,META "/%s/param.json",ids[i]);
     int fd=open(path,O_RDONLY|O_NOFOLLOW);
+    if(fd<0) {
+        snprintf(path,sizeof path,APP_ROOT "/%s/sce_sys/param.json",ids[i]);
+        fd=open(path,O_RDONLY|O_NOFOLLOW);
+    }
     if (fd<0) return;
     static char data[65536];
     ssize_t n=read(fd,data,sizeof data-1);
     close(fd);
     if (n<=0) return;
     data[n]=0;
+    // Categories are display hints only, never authorization inputs.
+    const char *category=strstr(data,"\"applicationCategoryType\"");
+    if(strcasestr(data,"\"deeplinkUri\"") || strcasestr(data,"\"hubAppUri\"")) kind[i]=SHORTCUT;
+    else if(kind[i]!=SHORTCUT && category && (category=strchr(category,':')) && (strtol(category+1,NULL,10)&65536)) kind[i]=MEDIA;
+    else if(kind[i]!=SHORTCUT && (strcasestr(data,"homebrew") || strcasestr(data,"playden"))) kind[i]=HOMEBREW;
     const char *s=strstr(data,"\"titleName\"");
     if (!s || !(s=strchr(s,':'))) return;
     s++; s+=strspn(s," \r\n\t");
@@ -72,36 +116,62 @@ static void title_name(int i) {
         char title[120];
         memcpy(title,s,len); title[len]=0;
         quote(names[i],sizeof names[i],title);
+        if(kind[i]!=SHORTCUT && homebrew_name(title)) kind[i]=HOMEBREW;
     }
 }
-static int discover(const char *title) {
+static int append_title(const char *title,int registered) {
     if (!title_id(title)) return -1;
     for (int i=0;i<rules.count;i++) if (!strcmp(title,ids[i])) return i;
+    if (!registered && !standard_game(title) && !installed(title)) return -1;
     if (rules.count==CAP) { full=1; return -1; }
     int i=rules.count;
     for(int j=0;j<children;j++) {
         Rules *r=&family[j];
         memcpy(r->titles[i],title,10);
-        r->allow[i]='0'; r->allow[i+1]=0;
+        r->allow[i]='0'+default_rule(r); r->allow[i+1]=0;
         r->count++; r->revision++;
     }
     title_name(i);
     return i;
 }
+static int discover(const char *title) {
+    int i=append_title(title,0);
+    return i>=0 && kind[i]<SHORTCUT ? i : -1;
+}
 static void scan(void) {
-    for (int i=0;i<rules.count;i++) title_name(i);
+    int catalog=catalog_open();
+    int changed=0;
+    for(int i=0;i<rules.count;i++) {
+        int prior=kind[i];
+        int present=catalog?catalog_lookup(ids[i]):-1;
+        if(present==0) kind[i]=MISSING;
+        else if(present==1 || prior!=MISSING) title_name(i);
+        if(prior!=kind[i]) changed=1;
+    }
+    if(changed) for(int j=0;j<children;j++) family[j].revision++;
 #ifdef __APPLE__
     discover("PPSA11111");
     discover("CUSA22222");
+    const char *paths[]={META,APP_ROOT};
+#else
+    const char *paths[]={META,APP_ROOT,"/mnt/ext0/user/app","/mnt/ext1/user/app"};
 #endif
-    const char *paths[]={META,"/user/app","/mnt/ext0/user/app","/mnt/ext1/user/app"};
-    for (size_t i=0;i<sizeof paths/sizeof *paths;i++) {
+    for(size_t i=0;i<sizeof paths/sizeof *paths;i++) {
         DIR *dir=opendir(paths[i]);
-        if (!dir) continue;
+        if(!dir) continue;
         struct dirent *e;
-        while ((e=readdir(dir))) discover(e->d_name);
+        while((e=readdir(dir))) {
+            const char *id=e->d_name;
+            if(!title_id(id)) continue;
+            int known=0;
+            for(int k=0;k<rules.count;k++) if(!strcmp(id,ids[k])) {known=1;break;}
+            if(known) continue;
+            int present=catalog?catalog_lookup(id):-1;
+            if(present!=0) append_title(id,present==1);
+        }
         closedir(dir);
     }
+    if(catalog) catalog_close();
 }
 typedef struct { int id; char name[160]; } Profile;
 static int profiles(Profile *out) {
@@ -115,7 +185,10 @@ static int profiles(Profile *out) {
     if (sceUserServiceGetRegisteredUserIdList(users)) return 0;
     for (int i=0;i<16;i++) {
         char name[64]={0};
-        if (users[i]<=0 || sceUserServiceGetUserName(users[i],name,sizeof name) || !*name) continue;
+        if (users[i]<=0) continue;
+        // A missing display name does not mean the account was deleted.
+        if (sceUserServiceGetUserName(users[i],name,sizeof name) || !*name)
+            snprintf(name,sizeof name,"Local profile %d",i+1);
         name[63]=0;
         out[count].id=users[i];
         quote(out[count++].name,sizeof out->name,name);
@@ -130,6 +203,18 @@ static int current_user(void) {
     int u=0;
     return sceUserServiceGetForegroundUser(&u)?0:u;
 #endif
+}
+static int listed(const Profile *list,int total,int uid) {
+    for(int i=0;i<total;i++) if(list[i].id==uid) return 1;
+    return 0;
+}
+// Never erase a profile after one missed read. Prefer a present sibling.
+static int present_slot(int preferred) {
+    Profile list[16];
+    int n=profiles(list);
+    if(!listed(list,n,ADULT) || listed(list,n,family[preferred].child)) return preferred;
+    for(int i=0;i<children;i++) if(listed(list,n,family[i].child)) return i;
+    return preferred;
 }
 static int mapped(void) {
     Profile list[16];

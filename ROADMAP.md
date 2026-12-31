@@ -4,14 +4,12 @@
 
 Open a request to follow progress or add a 👍. Milestones are targets and may change.
 
-| Requested | Planned for [v2.2.0](https://github.com/p1c4ss0/Guardian-PS5/milestone/1) | In progress | Released in [v2.1.0](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.1.0) |
-| --- | --- | --- | --- |
-| [Unscheduled requests](https://github.com/p1c4ss0/Guardian-PS5/issues?q=is%3Aopen%20is%3Aissue%20label%3Aenhancement%20no%3Amilestone) | [Universal Application Controls](https://github.com/p1c4ss0/Guardian-PS5/issues/1) | — | Independent rules for multiple children |
-| | [Two parents online at once](https://github.com/p1c4ss0/Guardian-PS5/issues/2) | | Guardian Connect in Media |
-| | [Stay signed in on trusted devices](https://github.com/p1c4ss0/Guardian-PS5/issues/3) | | Local discovery and reusable certificates |
-| | [Manual and optional automatic updates from Guardian Connect and the dashboard](https://github.com/p1c4ss0/Guardian-PS5/issues/4) | | |
+## Released in [v2.2.0](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.2.0)
 
-**Universal Application Controls** will let parents block a game, homebrew or media app, count it toward daily playtime, or allow it without a timer. Each child can have different rules and a default for newly discovered apps.
+- [Universal Application Controls](https://github.com/p1c4ss0/Guardian-PS5/issues/1) and per-child icon visibility
+- [Multiple parent browsers](https://github.com/p1c4ss0/Guardian-PS5/issues/2)
+- [Trusted devices](https://github.com/p1c4ss0/Guardian-PS5/issues/3)
+- [Signed updates](https://github.com/p1c4ss0/Guardian-PS5/issues/4) for future releases
 
 ## Must-have feature
 
@@ -19,4 +17,4 @@ Open a request to follow progress or add a 👍. Milestones are targets and may 
 
 ## Looking ahead
 
-[v2.3.0](https://github.com/p1c4ss0/Guardian-PS5/milestone/2) is open for future planning. Ideas under consideration include hiding selected game tiles and a companion app. These have no release date. Track unscheduled ideas in the [Backlog](https://github.com/p1c4ss0/Guardian-PS5/milestone/3).
+[v2.3.0](https://github.com/p1c4ss0/Guardian-PS5/milestone/2) is open for future planning. A companion app remains under consideration. Track unscheduled ideas in the [Backlog](https://github.com/p1c4ss0/Guardian-PS5/milestone/3).

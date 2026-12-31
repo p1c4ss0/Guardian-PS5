@@ -32,14 +32,14 @@
 <small id="offset"></small></div>
 <label class="field" id="secretField" hidden><input id="secret" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="Six digits"></label>
 <label class="field" id="repeatField" hidden><input id="repeat" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN" autocomplete="new-password"></label>
-<label id="trust" class="row" hidden>Trust this browser for up to 12 hours<input type="checkbox" id="remember"></label>
+<label id="trust" class="row" hidden>Trust this browser for 30 days<input type="checkbox" id="remember"></label>
 <button id="next">Continue</button><p id="problem" role="alert"></p>
 <details><summary>Connection help</summary>
 <p>Bookmark <strong id="address"></strong> on your own device. If it stops working, connect to the same home network and check the address in the latest Guardian notification.</p>
 <p>Each launch creates a new certificate. Check the first 16 characters of its SHA-256 fingerprint against the TV before continuing. Keep your PIN and TV code private.</p>
 </details>
 </section></form>
-<div id="actions" hidden><button id="scan">Refresh games</button><button id="lock">Lock dashboard</button><button id="stopGuardian">Stop Guardian</button></div>
+<div id="actions" hidden><button id="scan">Refresh apps</button><button id="lock">Lock dashboard</button><button id="revoke">Sign out other devices</button><button id="stopGuardian">Stop Guardian</button></div>
 <dialog id="stopDialog" aria-labelledby="stopHeading" aria-describedby="stopHelp">
 <form id="stopForm">
 <h2 id="stopHeading">Stop Guardian?</h2>
@@ -81,17 +81,50 @@ async function onboarding(){
  get('lock').onclick=async()=>{try{await post('lock');location.reload()}catch{alert('Lock failed. Check the connection.')}};
  const dialog=get('stopDialog'), pin=get('stopPin'), submit=get('confirmStop');
  const stopHelp=get('stopHelp').textContent;
- let removal='';
+ let removal='',action='';
+ function secureAction(path,title,description,label){
+   if(busy||dirty)return alert('Finish saving changes first.');
+   action=path;removal='';
+   get('stopHeading').textContent=title;get('stopHelp').textContent=description;
+   submit.textContent=label;get('stopError').textContent='';dialog.showModal();pin.focus()
+ }
+ window.confirmIcon=(path,name,child,hidden)=>secureAction(path,
+   hidden?'Show '+name+' for '+child+'?':'Hide '+name+' from '+child+'?',
+   'Only this profile’s icon changes. Access and time rules stay the same. Enter your parent PIN. If the tile looks unchanged, switch profiles and return.',
+   hidden?'Show app':'Hide app');
+ get('checkUpdate').onclick=async()=>{
+   try{
+     const r=await fetch('/update/check',{method:'POST',headers:{'X-Guardian':'v2'}});
+     if(!r.ok)throw Error();
+     await sync()
+   }catch{get('updateState').textContent='Check unavailable. Refresh and try again.'}
+ };
+ get('applyUpdate').onclick=()=>secureAction('/update/apply','Install the verified update?','Keep a backup and use the new build next time Guardian starts. Enter your parent PIN.','Install update');
+ get('autoUpdate').oninput=e=>{
+   e.stopPropagation();const on=e.target.checked;e.target.checked=!on;
+   secureAction(on?'/update/on':'/update/off',on?'Enable automatic updates?':'Disable automatic updates?', 'Automatic updates check GitHub daily and install verified stable builds for the next launch. Enter your parent PIN.',on?'Enable':'Disable')
+ };
+ get('revoke').onclick=()=>secureAction('/revoke','Sign out other devices?','This removes trusted access from every other browser. Enter the parent PIN to continue.','Sign out others');
+
  get('stopGuardian').onclick=()=>confirmAction(false);
  get('removeChild').onclick=()=>confirmAction(true);
+ get('missingProfiles').onclick=e=>{
+   const b=e.target.closest('button');
+   if(!b||busy||dirty)return;
+   action='';removal=b.dataset.path;
+   get('stopHeading').textContent='Forget '+b.dataset.name+'?';
+   get('stopHelp').textContent='Only continue if you deleted this profile. This permanently removes its Guardian rules and time history. Leave PS5 on parent Home and enter the parent PIN.';
+   submit.textContent='Forget profile';get('stopError').textContent='';dialog.showModal();pin.focus()
+ };
  function confirmAction(remove){
+   action='';
    if(dirty)return alert('Save your changes first.');
    const uid=get('removeChild').dataset.uid;
    if(remove&&(!uid||get('removeChild').hidden||!rev))return;
    removal=remove?'/child/'+selectedChild+'/remove/'+rev+'/'+uid:'';
    const name=get('managed').selectedOptions[0]?.text;
    get('stopHeading').textContent=remove?'Remove '+name+' from Guardian?':'Stop Guardian?';
-   get('stopHelp').textContent=remove?'Switch to the parent profile on PS5 first. This erases this child’s Guardian rules, extra time and tracked time. Restrictions stop for this child. Their PS5 profile and saves stay intact. Unlock again afterward.':stopHelp;
+   get('stopHelp').textContent=remove?'Switch to the parent profile on PS5 first. This erases this child’s Guardian rules, extra time and tracked time. Guardian restores icons it hid for this child. Restrictions stop for this child. Their PS5 profile and saves stay intact. Unlock again afterward.':stopHelp;
    submit.textContent=remove?'Remove child':'Stop Guardian';
    if(busy)return alert('Guardian is updating. Try again in a moment.');
    get('stopError').textContent='';
@@ -105,16 +138,25 @@ async function onboarding(){
    e.preventDefault();
    if(busy||dirty||submit.disabled)return;
    busy=submit.disabled=get('cancelStop').disabled=true;
-   get('stopError').textContent=removal?'Removing child…':'Saving playtime…';
+   get('stopError').textContent=action?'Confirming…':removal?'Removing child…':'Saving playtime…';
    try{
-     const attempt=fetch(removal||'/stop',{method:'POST',headers:{'X-Guardian':'v2','X-Pin':pin.value},signal:AbortSignal.timeout(10000)});
+     const attempt=fetch(action||removal||'/stop',{method:'POST',headers:{'X-Guardian':'v2','X-Pin':pin.value},signal:AbortSignal.timeout(10000)});
      pin.value='';
      const r=await attempt;
      if(!r.ok){
-       get('stopError').textContent=r.status===409&&removal?'Switch to the parent profile on PS5 and refresh the dashboard.':r.status===403?'Check your PIN or reload to unlock again.':r.status===429?'Too many attempts. Wait five minutes.':'Guardian could not save. Check storage and the PS5 clock before trying again.';
+       get('stopError').textContent=action.includes('/icon/')&&r.status===409?'Visibility unavailable or changed. Refresh the dashboard and check the app.':removal&&r.status===503?'Removal stopped. Check icon visibility and storage before retrying.':r.status===409&&!removal?'Wait for the update to finish and refresh before retrying.':r.status===409&&removal?'Switch to the parent profile on PS5 and refresh the dashboard.':r.status===403?'Check your PIN or reload to unlock again.':r.status===429?'Too many attempts. Wait five minutes.':'Guardian could not save. Check storage and the PS5 clock before trying again.';
        return
      }
      const result=await r.json();
+     if(action){
+       dialog.close();
+       if(action.includes('/icon/')){
+         rev=null;get('msg').textContent='Icon visibility saved.';
+         setTimeout(()=>sync(),0);return
+       }
+       get('msg').textContent=action==='/revoke'?'Other devices signed out.':'Update request saved.';
+       return
+     }
      if(removal){
        if(!result.removed)throw Error();
        location.reload();
@@ -126,7 +168,7 @@ async function onboarding(){
      get('mode').textContent='Stopping';get('stamp').textContent='';
      dialog.close();get('stopped').hidden=false
    }catch{
-     get('stopError').textContent=removal?'Removal not confirmed. Reload to check your family.':'Stop not confirmed. Check PS5Upload before launching another copy.'
+     get('stopError').textContent=action?'Action not confirmed. Check the connection.':removal?'Removal not confirmed. Reload to check your family.':'Stop not confirmed. Check PS5Upload before launching another copy.'
    }finally{
      busy=submit.disabled=get('cancelStop').disabled=false
    }

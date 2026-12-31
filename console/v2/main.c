@@ -70,11 +70,17 @@ static int child_slot(int uid) {
 #define ADULT rules.adult
 #define ids rules.titles
 #include "accounting.h"
-static int approved(int i) { return i>=0 && i<rules.count && rules.allow[i]=='1'; }
+static int approved(int i) { return i>=0 && i<rules.count && rules.allow[i]!='0'; }
 static int utc_offset_ms(void) { return rules.zone*60000; }
+static int untimed(int i) { return approved(i) && rules.allow[i]=='2'; }
+// Extend the checksummed preference marker without moving legacy fields.
+static int default_rule(const Rules *r) {
+    return r->connect_mark[2]=='S'?1:r->connect_mark[2]=='T'?2:0;
+}
 static int title_id(const char *s) {
-    return strlen(s)==9 && (!strncmp(s,"PPSA",4)||!strncmp(s,"CUSA",4)) &&
-        strspn(s+4,"0123456789")==5;
+    return strlen(s)==9 && strspn(s,"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==9 &&
+           strncmp(s,"NPXS",4) && strncmp(s,"NPXH",4) && strncmp(s,"SCE",3) &&
+           strcmp(s,"GDCN00001");
 }
 static int valid(const Rules *r) {
     if (r->tag!=TAG || !r->revision || r->child<=0 || r->adult<=0 || r->child==r->adult ||
@@ -84,7 +90,7 @@ static int valid(const Rules *r) {
         (unsigned)r->bonus>1440 || r->wd < -1 || r->wd>1440 || r->we < -1 || r->we>1440) return 0;
     for (int i=0;i<7;i++) if (r->days[i]<-2 || r->days[i]>1440) return 0;
     for (int i=0;i<r->count;i++)
-        if (r->titles[i][9] || !title_id(r->titles[i]) || (r->allow[i]!='0' && r->allow[i]!='1')) return 0;
+        if (r->titles[i][9] || !title_id(r->titles[i]) || (r->allow[i]<'0' || r->allow[i]>'2')) return 0;
     return 1;
 }
 #include "family.h"
@@ -97,8 +103,12 @@ static int live_slot;
 static int local_network(struct in_addr);
 #include "mdns.h"
 #include "qr_icon.h"
-#include "tv.h"
+#define GUARDIAN_VERSION "2.2.0"
+#define GUARDIAN_BUILD 20200
 #include "tile.h"
+#include "updates.h"
+#include "tv.h"
+#include "visibility.h"
 static void state(void) {
     Profile list[16];
     int total=profiles(list);
@@ -109,6 +119,12 @@ static void state(void) {
         size_t at=strlen(roster);
         snprintf(roster+at,sizeof roster-at,"%s[%d,%d,%s]",at>1?",":"",child_slot(uid),uid,list[i].name);
     }
+    if(listed(list,total,ADULT)) for(int i=0;i<children;i++) {
+        if(listed(list,total,family[i].child)) continue;
+        size_t at=strlen(roster);
+        snprintf(roster+at,sizeof roster-at,"%s[%d,%d,\"Unavailable profile %d\",true,%u]",
+            at>1?",":"",i,family[i].child,i+1,family[i].revision);
+    }
     strcat(roster,"]");
     int available=suspend_app!=NULL && mapped();
     int other=role==1 && live_slot!=slot;
@@ -117,14 +133,16 @@ static void state(void) {
         active="null";
         for(int i=0;i<total;i++) if(list[i].id==family[live_slot].child) active=list[i].name;
     }
-    static char json[73728];
+    char categories[CAP+1]={0};
+    for(int i=0;i<rules.count;i++) categories[i]='0'+kind[i];
+    static char json[81920];
     const int *d=rules.days;
     int size=snprintf(json,sizeof json,
-        "{\"tile\":\"%s\",\"tileCode\":\"%08X\",\"discovery\":%d,\"children\":%s,\"slot\":%d,\"version\":\"2.1.0\",\"connect\":%u,\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
+        "{\"hiddenIcons\":\"%s\",\"update\":\"%s\",\"autoUpdate\":%d,\"candidate\":%u,\"defaultRule\":%d,\"categories\":\"%s\",\"tile\":\"%s\",\"tileCode\":\"%08X\",\"discovery\":%d,\"children\":%s,\"slot\":%d,\"version\":\"" GUARDIAN_VERSION "\",\"connect\":%u,\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
         "\"activeName\":%s,\"childName\":%s,\"adultName\":%s,\"avatars\":{\"child\":\"/avatar/child/%d\",\"adult\":\"/avatar/adult\"},\"today\":%d,\"days\":[%d,%d,%d,%d,%d,%d,%d],"
         "\"profile\":\"%s\",\"focus\":\"%s\",\"gameIndex\":%d,\"game\":%s,\"device\":\"" DEVICE "\","
         "\"used\":%lld,\"weekend\":%s,\"wd\":%d,\"we\":%d,\"allow\":\"%s\",\"rev\":%u,\"zone\":%d,\"full\":%d,\"names\":[",
-        tile_status,tile_result,mdns_fd>=0 && phase>=4,roster,slot,(unsigned)rules.connect,(long long)(counted_ms()/1000),grant_room(),rules.bonus,daily_limit(),rules.enabled && available,available,errors[slot],notice_result,notice_route,
+        icon_state(),update_status,update_auto,update_version,default_rule(&rules),categories,tile_status,tile_result,mdns_fd>=0 && phase>=4,roster,slot,(unsigned)rules.connect,(long long)(counted_ms()/1000),grant_room(),rules.bonus,daily_limit(),rules.enabled && available,available,errors[slot],notice_result,notice_route,
         active,profile_names[1],profile_names[2],slot,today,
         d[0],d[1],d[2],d[3],d[4],d[5],d[6],
         other?"Other child":roles[role],states[focus],game,game>=0?names[game]:"null",(long long)rules.used_ms/1000,
@@ -184,13 +202,35 @@ static void scoped_dashboard(char *buf) {
             if (sscanf(buf,"GET /cover/%3d HTTP/1.1%n",&i,&end)!=1 || !end || strncmp(buf+end,"\r\n",2) ||
                 i<0 || i>=rules.count) return reply(404,"Missing");
             snprintf(path,sizeof path,META "/%s/icon0.png",ids[i]);
+            if(access(path,R_OK)) snprintf(path,sizeof path,APP_ROOT "/%s/sce_sys/icon0.png",ids[i]);
         }
         return send_image(path);
     }
     if (!strcasestr(buf,"\r\nX-Guardian: v2\r\n")) return reply(403,"Forbidden");
     if (!CHILD || route(buf,"POST /login") || route(buf,"POST /lock")) return access_request(buf);
     if (!authorized(buf)) return reply(403,"Locked");
+    if(route(buf,"POST /update/check")) {
+        if(update_start(0)) return reply(409,"Unavailable");
+        return reply(200,"{}");
+    }
+    if (route(buf,"POST /revoke") || route(buf,"POST /update/apply") ||
+        route(buf,"POST /update/on") || route(buf,"POST /update/off")) {
+        if(now_ms(CLOCK_MONOTONIC)<blocked) return reply(429,"Wait");
+        const char *pin=request_pin(buf);
+        if(!pin||!correct_pin(pin)) return denied();
+        failures=0;
+        if(!route(buf,"POST /revoke")) {
+            if(!update_key[0]) return reply(409,"Unavailable");
+            if(route(buf,"POST /update/apply")) {
+                if(update_start(1)) return reply(409,"Not ready");
+            } else if(auto_setting(route(buf,"POST /update/on"))) return reply(503,"Save failed");
+            return reply(200,"{}");
+        }
+        if(revoke_others()) return reply(503,"Save failed");
+        return reply(200,"{}");
+    }
     if (route(buf,"POST /stop")) {
+        if(update_busy) return reply(409,"Update busy");
         // A remembered browser still needs the parent PIN to end monitoring.
         if (now_ms(CLOCK_MONOTONIC)<blocked) return reply(429,"Wait");
         const char *pin=request_pin(buf);
@@ -208,14 +248,35 @@ static void scoped_dashboard(char *buf) {
     }
     if (route(buf,"GET /state")) return state();
     unsigned revision=0; int uid=0,finish=0;
-    if(sscanf(buf,"POST /remove/%9u/%10d HTTP/1.1%n",&revision,&uid,&finish)==2 &&
+    int index=-1,hide=-1;
+    if(sscanf(buf,"POST /icon/%9u/%10d/%3d/%1d HTTP/1.1%n",&revision,&uid,&index,&hide,&finish)==4 &&
+       finish && !strncmp(buf+finish,"\r\n",2)) {
+        if(now_ms(CLOCK_MONOTONIC)<blocked) return reply(429,"Wait");
+        const char *pin=request_pin(buf);
+        if(!pin || !correct_pin(pin)) return denied();
+        failures=0;
+        if(uid!=CHILD || revision!=rules.revision || index<0 || (unsigned)hide>1 ||
+           !mapped() || !icon_change(index,hide,0)) return reply(409,"Check visibility");
+        return reply(200,"{}");
+    }
+    finish=0;
+    int forget=!strncmp(buf,"POST /forget/",13);
+    if(sscanf(buf,forget?"POST /forget/%9u/%10d HTTP/1.1%n":"POST /remove/%9u/%10d HTTP/1.1%n",&revision,&uid,&finish)==2 &&
        finish && !strncmp(buf+finish,"\r\n",2)) {
         if(now_ms(CLOCK_MONOTONIC)<blocked) return reply(429,"Wait");
         const char *pin=request_pin(buf);
         if(!pin || !correct_pin(pin)) return denied();
         failures=0;
         if(children<2 || uid!=CHILD || revision!=rules.revision) return reply(409,"Check profiles");
-        if(role!=2 || current_user()!=ADULT) return reply(409,"Parent required");
+        Profile registered[16];
+        int total=profiles(registered),remaining=0;
+        for(int i=0;i<children;i++)
+            if(i!=slot && listed(registered,total,family[i].child)) remaining++;
+        int exists=listed(registered,total,uid);
+        if((forget?exists:!exists) || role!=2 || current_user()!=ADULT ||
+           !remaining || !listed(registered,total,ADULT))
+            return reply(409,"Parent required");
+        if(!icon_change(-1,0,forget)) return reply(503,"Visibility restore failed");
         if(fault || save_roster(rules,slot)) return reply(503,"Save failed");
         // Compact transient state only after the new roster is durable.
         size_t tail=children-slot;
@@ -238,7 +299,7 @@ static void scoped_dashboard(char *buf) {
         if(revision!=rules.revision || uid<=0 || uid==ADULT || child_slot(uid)>=0 ||
            found!=1 || children>=MAX_CHILDREN) return reply(409,"Check profiles");
         Rules added=rules;
-        added.child=uid;
+        added.child=uid; added.connect_mark[2]='R';
         added.wd=added.we=-1;
         for(int i=0;i<7;i++) added.days[i]=-2;
         added.enabled=added.bonus=added.overrun_ms=0;
@@ -251,6 +312,7 @@ static void scoped_dashboard(char *buf) {
         return state();
     }
     if (route(buf,"POST /scan")) {
+        if(tile_running) return reply(503,"Catalog busy");
         scan();
         if (persist(rules)) { fault=1; disarm(); return reply(503,"Save failed"); }
         return state();
@@ -282,10 +344,10 @@ static void scoped_dashboard(char *buf) {
         Rules next=rules;
         int pos=0;
         char allow[CAP+1]={0};
-        if (sscanf(buf,"POST /rules/%9u/%5d/%5d/b%256[01]/%1d%n",&revision,&next.wd,&next.we,allow,&next.enabled,&pos)!=5 ||
+        if (sscanf(buf,"POST /rules/%9u/%5d/%5d/b%256[012]/%1d%n",&revision,&next.wd,&next.we,allow,&next.enabled,&pos)!=5 ||
             !pos || (next.enabled && (!suspend_app || !mapped()))) return reply(400,"Invalid");
         if (revision!=rules.revision || (rules.count?(int)strlen(allow)!=rules.count:strcmp(allow,"0"))) return reply(409,"Stale");
-        if (rules.count) strcpy(next.allow,allow);
+        for(int i=0;i<rules.count;i++) if(kind[i]<SHORTCUT) next.allow[i]=allow[i];
         const char *tail=buf+pos;
         for (int i=0;i<7;i++) {
             int n=0;
@@ -297,6 +359,11 @@ static void scoped_dashboard(char *buf) {
             if (tail[1]<'0' || tail[1]>'2') return reply(400,"Invalid Connect mode");
             next.connect=tail[1]-'0';
             tail+=2;
+            if (*tail=='/') {
+                if(tail[1]<'0'||tail[1]>'2') return reply(400,"Invalid default");
+                next.connect_mark[2]='R'+tail[1]-'0';
+                tail+=2;
+            }
         }
         if (strncmp(tail," HTTP/1.1\r\n",11)) return reply(400,"Invalid");
         next.revision++;
@@ -319,12 +386,20 @@ static void dashboard(char *buf) {
         size_t digits=strspn(tail,"0123456789");
         if(!digits || digits>2 || atoi(tail)>=children ||
            (strncmp(tail+digits,"/state ",7) &&
-            strncmp(tail+digits,"/rules/",7) && strncmp(tail+digits,"/bonus/",7) &&
-            strncmp(tail+digits,"/add/",5) && strncmp(tail+digits,"/remove/",8) && strncmp(tail+digits,"/scan ",6))) {
+            strncmp(tail+digits,"/icon/",6) && strncmp(tail+digits,"/rules/",7) && strncmp(tail+digits,"/bonus/",7) &&
+            strncmp(tail+digits,"/add/",5) && strncmp(tail+digits,"/remove/",8) && strncmp(tail+digits,"/forget/",8) && strncmp(tail+digits,"/scan ",6))) {
             slot=live_slot; return reply(400,"Invalid child");
         }
         slot=atoi(tail);
+        if(!strncmp(tail+digits,"/state ",7)) slot=present_slot(slot);
+        else if(strncmp(tail+digits,"/remove/",8) && strncmp(tail+digits,"/forget/",8) && strncmp(tail+digits,"/add/",5) &&
+                strncmp(tail+digits,"/scan ",6) && !mapped()) {
+            slot=live_slot; return reply(409,"Profile missing");
+        }
         memmove(path+1,tail+digits,strlen(tail+digits)+1);
+    } else if (!strncmp(buf,"POST /icon/",11)) {
+        slot=live_slot;
+        return reply(400,"Select a child");
     } else if (route(buf,"POST /stop")) slot=live_slot;
     scoped_dashboard(buf);
     if(!stopping) slot=live_slot;
@@ -379,7 +454,7 @@ static void stage(const char *name, int err) {
     int fd=open(FILEPATH ".startup",O_WRONLY|O_NOFOLLOW|O_CREAT|O_TRUNC,0600);
     if (fd<0) return;
     char line[96];
-    int len=snprintf(line,sizeof line,"Guardian v2.1.0 %s %d%s%s\n",name,err,
+    int len=snprintf(line,sizeof line,"Guardian v" GUARDIAN_VERSION " %s %d%s%s\n",name,err,
         fingerprint[0]?" SHA-256 prefix ":"",fingerprint);
     if (len>0 && (size_t)len<sizeof line) (void)write(fd,line,len);
     close(fd);
@@ -469,6 +544,7 @@ int main(void) {
     struct timeval timeout={1,0};
     // poll limits the listener wait. Only connected sockets need receive timeouts.
     if (load()) fault=1;
+    else if(CHILD) load_trust();
     stage(fault ? "storage-error" : "storage-ready",0);
 #ifndef __APPLE__
     sceUserServiceInitialize(NULL);
@@ -482,7 +558,7 @@ int main(void) {
     suspend_app=simulate;
     (void)shield_png;
 #endif
-    if (!fault) scan();
+    if (!fault) { scan(); update_init(); }
     stage("waiting-for-network",0);
     int64_t next=0,network_check=0;
     for (;;) {
@@ -497,7 +573,7 @@ int main(void) {
                 if(prior.s_addr && prior.s_addr!=dashboard_ip.s_addr) {
                     mdns_close();
                     tls_close();
-                    lock_session();
+                    memset(sessions,0,sizeof sessions);
                     tv_until=tv_ready=0;
                     announced=0;
                     stage("network-changed",0);
@@ -509,6 +585,7 @@ int main(void) {
                 }
             }
             tile_check();
+            update_poll();
             if(!announced) announce();
             next=now_ms(CLOCK_MONOTONIC)+850;
         }
@@ -550,6 +627,8 @@ int main(void) {
     close(server);
     // Do not signal a clean shutdown while registration is still active.
     if(tile_running && pthread_join(tile_thread,NULL)) return fail("tile-join");
+    if(update_busy && pthread_join(update_thread,NULL)) return fail("update-join");
+    free(bundle);
     stage("stopped",0);
     tls_close();
 #ifndef __APPLE__

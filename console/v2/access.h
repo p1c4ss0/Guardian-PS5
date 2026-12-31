@@ -1,5 +1,5 @@
-static char pairing[7],token[65];
-static int64_t pair_end,session_end,blocked;
+static char pairing[7];
+static int64_t pair_end,blocked;
 static int failures;
 static Profile choices[16];
 static int nchoices,parent_id;
@@ -7,38 +7,13 @@ static int pin_hash(const char *pin,Rules *r,unsigned char *hash) {
     return mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256,(const unsigned char *)pin,6,
         r->salt,sizeof r->salt,600000,32,hash);
 }
-static int issue(int seconds) {
-    unsigned char data[32];
-    if (random_bytes(NULL,data,sizeof data)) return -1;
-    for (int i=0;i<32;i++) snprintf(token+2*i,3,"%02x",data[i]);
-    session_end=now_ms(CLOCK_MONOTONIC)+1000LL*seconds;
-    snprintf(cookie,sizeof cookie,"Set-Cookie: __Host-guardian=%s; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=%d\r\n",token,seconds);
-    return 0;
-}
-static int authorized(char *buf) {
-    const char *p=strcasestr(buf,"\r\nCookie: ");
-    if (!p || !token[0] || session_end<=now_ms(CLOCK_MONOTONIC)) return 0;
-    const char *end=strstr(p+2,"\r\n");
-    p+=10;
-    while (p<end) {
-        if (end-p>=80 && !strncmp(p,"__Host-guardian=",16) &&
-            !mbedtls_ct_memcmp(p+16,token,64) && (p+80==end || p[80]==';')) return 1;
-        p+=strcspn(p,";\r");
-        if (p<end) { p++; p+=strspn(p," "); }
-    }
-    return 0;
-}
+#include "sessions.h"
 static void denied(void) {
     if (++failures>=5) { failures=0; blocked=now_ms(CLOCK_MONOTONIC)+300000; }
     reply(403,"Denied");
 }
 static int route(const char *buf,const char *path) {
     return !strncmp(buf,path,strlen(path)) && !strncmp(buf+strlen(path)," HTTP/1.1\r\n",11);
-}
-static void lock_session(void) {
-    token[0]=0;
-    session_end=0;
-    strcpy(cookie,"Set-Cookie: __Host-guardian=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0\r\n");
 }
 static const char *request_pin(const char *buf) {
     const char *p=strcasestr(buf,"\r\nX-Pin: ");
@@ -52,7 +27,7 @@ static int correct_pin(const char *pin) {
 static void access_request(char *buf) {
     int64_t now=now_ms(CLOCK_MONOTONIC);
     if (route(buf,"POST /lock")) {
-        if (authorized(buf)) lock_session();
+        if (authorized(buf) && lock_session()) return reply(503,"Save failed");
         return reply(200,"{}");
     }
     if (now<blocked) return reply(429,"Wait");
@@ -63,7 +38,7 @@ static void access_request(char *buf) {
         if (parent_id<=0 || random_bytes(NULL,(unsigned char *)&value,sizeof value)) return reply(503,"No active user");
         snprintf(pairing,sizeof pairing,"%06u",value%1000000);
         pair_end=now+300000;
-        token[0]=0;
+        memset(sessions,0,sizeof sessions);
 #ifdef __APPLE__
         puts(pairing); fflush(stdout);
 #else
@@ -107,6 +82,6 @@ static void access_request(char *buf) {
         if (!route(buf,"POST /login") || !correct_pin(p)) return denied();
     }
     failures=0;
-    if (issue(remember?43200:900)) return reply(503,"Session unavailable");
+    if (issue(remember?TRUST_SECONDS:900)) return reply(503,"Session unavailable");
     reply(200,"{}");
 }

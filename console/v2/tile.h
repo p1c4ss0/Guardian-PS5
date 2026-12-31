@@ -249,3 +249,29 @@ static void tile_check(void) {
     tile_running=1;
     if(!confirm_at) tile_status="installing";
 }
+
+// The worker owns AppInstUtil until joined. Never terminate its instance.
+static int catalog_open(void) {
+    if(tile_running) return 0;
+#ifdef __APPLE__
+    return 1;
+#else
+    return sceAppInstUtilAppExists && !sceAppInstUtilInitialize();
+#endif
+}
+static int catalog_lookup(const char *id) {
+#ifdef __APPLE__
+    char path[96];
+    snprintf(path,sizeof path,"catalog/%s",id);
+    if(!access(path,F_OK)) return 1;
+    snprintf(path,sizeof path,"missing/%s",id);
+    return access(path,F_OK)?-1:0;
+#else
+    return tile_exists(id);
+#endif
+}
+static void catalog_close(void) {
+#ifndef __APPLE__
+    sceAppInstUtilTerminate();
+#endif
+}

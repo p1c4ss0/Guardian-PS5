@@ -129,6 +129,17 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 #playing .current{min-width:0}
 #playing .cover{width:48px;height:48px}
 @media(max-width:680px){#playing{grid-row:2;grid-column:1/-1}.cover{width:46px;height:46px}#list .row{gap:10px}}
+#list h3{margin:22px 0 6px;font-size:14px;color:var(--lime)}
+#list .row:has(small){cursor:default}
+#list select,#defaultRule{font:inherit;font-size:14px;max-width:43%;border:1px solid var(--edge);padding:9px 4px;border-radius:9px;background:#202325;color:var(--ink)}
+#list .row span{min-width:0;overflow-wrap:anywhere}
+#list .row small{display:block;color:var(--muted)}
+#list .visibility{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;text-align:left;background:none;color:var(--muted);padding:8px 0 2px;white-space:normal}
+.visibility:before{content:"";flex:none;width:28px;height:16px;border-radius:12px;background:radial-gradient(circle at 8px,white 5px,transparent 6px),#47494d}
+#list .visibility[aria-checked=true]{color:var(--lime)}
+.visibility[aria-checked=true]:before{background:radial-gradient(circle at 20px,#151713 5px,transparent 6px),var(--lime)}
+#list select[data-mode="1"]{color:var(--lime)}
+#list select[data-mode="2"]{color:#a6d7ff}
 </style>
 <main><header><h1><svg viewBox="0 0 32 36" fill="none"><path d="M16 2 30 7v9c0 9-7 15-14 18C9 31 2 25 2 16V7Z" fill="currentColor"/><path d="m9 17 5 5 9-11" stroke="#101512" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Guardian</h1><div class="status"><span id="stamp"></span><span id="mode">Parent access</span></div></header>
 <!-- onboarding -->
@@ -139,6 +150,7 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 <small id="discoveryNote" style="display:block;margin-bottom:12px"></small>
 <label class="line">Manage playtime for <select id="managed"></select></label>
 <button type="button" id="removeChild" hidden style="color:#ffb39e;background:transparent">Remove child</button>
+<div id="missingProfiles"></div>
 <div id="enroll" hidden><label class="line">Other local profiles <select id="candidate"></select></label>
 <button type="button" id="addChild">Add child</button>
 <small>New profiles start with no daily limit, no approved games and suspension off.</small></div>
@@ -182,7 +194,8 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 <section><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 2q4 1 4 7"/></svg>Family profiles</h2>
 <div class="person"><span id="childPhoto" class="photo"></span><div><b id="childName"></b><em id="childActive" hidden>Active</em><small id="childInfo"></small><small id="profileLimit"></small></div></div>
 <div class="person"><span id="adultPhoto" class="photo"></span><div><b id="adultName"></b><em id="adultActive" hidden>Active</em><small>Adult · Unrestricted</small><small>Playtime is not counted</small></div></div></section>
-<section><div class="line"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="m14 17 3 3 5-6"/></svg>Approved games</h2><span id="count"></span></div><p class="sub">Mark approved games for the child profile.</p><div id="list"></div></section>
+<section><div class="line"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="m14 17 3 3 5-6"/></svg><span id="appsHeading">Approved games</span></h2><span id="count"></span></div><p class="sub" id="appsHelp">Mark approved games for the child profile.</p>
+<label class="row" id="defaultRow" hidden>New apps<select id="defaultRule"></select></label><div id="list"></div></section>
 </div></div>
 <section id="connectSettings" hidden style="margin-top:18px">
 <h2>Guardian Connect</h2>
@@ -196,6 +209,15 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 <small id="connectHelp"></small>
 <small>The shield notification shows the dashboard address. These preferences only control automatic opening at startup.</small>
 </section>
+<section id="updates" hidden style="margin-top:18px">
+<h2>Guardian updates</h2>
+<p id="updateState" role="status"></p>
+<div class="line"><button type="button" id="checkUpdate">Check for updates</button>
+<button type="button" id="applyUpdate" hidden>Install for next launch</button></div>
+<label class="row">Automatic stable updates<input type="checkbox" id="autoUpdate"></label>
+<small>Checks download a signed update from GitHub when available. Automatic mode checks daily. The new build takes effect on the next launch. Your PS5 stays on.</small>
+<p><a style="color:var(--lime)" target="_blank" rel="noreferrer" href="https://github.com/p1c4ss0/Guardian-PS5/releases/latest">Release notes and manual download ↗</a></p>
+</section>
 <section id="alerts" style="margin-top:18px" hidden><h2>PS5 notifications</h2>
 <small>During child play, Guardian warns about unapproved games and daily time remaining at 10, 5 and 1 minute, then at zero.</small>
 <label class="row">Suspend restricted games<input type="checkbox" id="enforce" disabled></label>
@@ -208,9 +230,20 @@ const beta=!!$("entry");
 let key=beta?"":location.hash.slice(1)||sessionStorage.getItem('guardian')||'',rev=null,dirty=false,busy=false;
 if(location.hash)history.replaceState(null,'',location.pathname);
 function mask(){
- if(beta)return 'b'+([...$('list').querySelectorAll('input')].map(x=>x.checked?'1':'0').join('')||'0');
+ if(beta){
+   const modes=$('list').dataset.rules.split('');
+   for(const box of $('list').querySelectorAll('select'))modes[Number(box.dataset.index)]=box.value;
+   return 'b'+(modes.join('')||'0')
+ }
  return [...$('list').querySelectorAll('input')].reduce((m,x,i)=>m+(x.checked?2**i:0),0)}
-function count(){ $('count').textContent=$('list').querySelectorAll(':checked').length+' approved' }
+function appOptions(box,value){
+ box.replaceChildren(...['Blocked','Timed','Untimed'].map((text,k)=>new Option(text,k)));
+ box.dataset.mode=box.value=String(value);
+ box.oninput=()=>box.dataset.mode=box.value
+}
+function count(){
+ if(beta){$('count').textContent=[...$('list').querySelectorAll('select')].filter(x=>x.value!=='0').length+' allowed';return}
+ $('count').textContent=$('list').querySelectorAll(':checked').length+' approved' }
 let consoleRules=false,enabled=false,available=false;
 function duration(seconds){
  if(seconds<0)return 'Unknown';
@@ -333,8 +366,9 @@ function family(s,stale){
    portrait(role+'Photo',name,url);
    if(role===active)portrait('avatar',name,url)
  }
- const approved=(s.names||[]).filter((_,i)=>(beta?s.allow[i]==='1':s.mask&2**i)).length;
- $('childInfo').textContent='Child · '+approved+' of '+(s.names||[]).length+' games approved';
+ const controllable=(s.names||[]).map((_,i)=>i).filter(i=>!beta||Number(s.categories[i])<5);
+ const approved=controllable.filter(i=>beta?s.allow[i]!=='0':s.mask&2**i).length;
+ $('childInfo').textContent='Child · '+approved+' of '+controllable.length+(beta?' apps allowed':' games approved');
  $('profileLimit').textContent=stale?'Time unavailable':'Today’s limit · '+$('allowance').textContent;
  $('todayLabel').textContent=Number.isInteger(s.today)?labels[s.today]+' limit':'Daily limit'
 }
@@ -394,8 +428,9 @@ function updateTime(s,stale){
  clearInterval(frameTimer);
  const override=s.days?.[s.today];
  const limit=s.limit ?? (override>=-1?override:(s.weekend?s.we:s.wd));
- const running=!stale && s.profile==='Child' && s.focus==='Foreground' && s.used>=0;
- $('tracking').textContent=stale||s.focus==='Unknown'||s.used<0?'Unavailable':running?'Tracking':'Paused';
+ const exempt=beta&&s.profile==='Child'&&s.allow?.[s.gameIndex]==='2';
+ const running=!exempt&&!stale && s.profile==='Child' && s.focus==='Foreground' && s.used>=0;
+ $('tracking').textContent=stale||s.focus==='Unknown'||s.used<0?'Unavailable':running?'Tracking':exempt&&s.focus==='Foreground'?'Untimed':'Paused';
  $('tracking').classList.toggle('on',running);
  $('focus').classList.toggle('on',s.focus==='Foreground');
 
@@ -432,7 +467,7 @@ function showCover(parent,index){
  img.src=url;parent.prepend(img)
 }
 function drawCovers(){
- [...$('list').children].forEach((row,i)=>showCover(row,i));
+ $('list').querySelectorAll('.row').forEach((row,i)=>showCover(row,Number(row.dataset.index??i)));
  showCover($('playing'),currentIndex)
 }
 let trialRunning=false,grantRoom=-1;
@@ -455,13 +490,21 @@ function roster(s){
  if(picker.dataset.list!==signature){
    picker.dataset.list=signature;
    picker.replaceChildren();candidate.replaceChildren();
-   for(const [index,id,name] of s.children){
+   $('missingProfiles').replaceChildren();
+   for(const [index,id,name,missing,version] of s.children){
+     if(missing){
+       const line=document.createElement('p'),forget=document.createElement('button');
+       line.className='sub';line.textContent=name+' · Settings retained. ';
+       forget.type='button';forget.dataset.name=name;forget.dataset.path='/child/'+index+'/forget/'+version+'/'+id;
+       forget.textContent='Forget deleted profile';forget.disabled=!s.children.some(x=>x[0]>=0&&!x[3]);
+       line.append(forget);$('missingProfiles').append(line);continue
+     }
      if(index<0)candidate.add(new Option(name,id));
      else picker.add(new Option(name,index))
    }
  }
  picker.value=String(s.slot);
- const chosen=s.children.find(([index])=>index===s.slot);
+ const chosen=s.children.find(x=>x[0]===s.slot&&!x[3]);
  $('removeChild').hidden=picker.length<2||!chosen;
  $('removeChild').dataset.uid=chosen?chosen[1]:'';
  $('enroll').hidden=!candidate.length;
@@ -495,6 +538,16 @@ function render(s){
  $('tileStatus').textContent=s.tile?'Media shortcut · '+(tileText[s.tile]||'Unknown')+
    (s.tileCode&&s.tileCode!=='00000000'?' ('+s.tileCode+')':''):'';
  roster(s);
+ if(beta&&s.update){
+   $('updates').hidden=false;
+   const v=s.candidate,release=[Math.floor(v/10000),Math.floor(v/100)%100,v%100].join('.');
+   const text={disabled:'This build has no signing key. Use the manual download.',idle:'Check for a newer stable build.',checking:'Checking for a signed release…',offline:'Could not reach GitHub. Try again later.',none:'No signed upgrade is available for this build.',invalid:'Verification failed. Your installed copy is unchanged.',ready:'Version '+release+' verified and ready.',saving:'Saving the update…',staged:'Version '+release+' saved for the next launch.',manual:'Cannot safely replace this copy. Update manually using PLDMGR.'};
+   $('updateState').textContent='Installed '+s.version+' · '+text[s.update];
+   $('applyUpdate').hidden=s.update!=='ready';
+   $('checkUpdate').disabled=['disabled','saving','checking','staged'].includes(s.update);
+   $('autoUpdate').disabled=s.update==='disabled'||s.update==='saving';
+   $('autoUpdate').checked=!!s.autoUpdate;
+ }
  consoleRules=beta||['1.4','1.5','1.6','1.6.1','1.9','1.9.1'].includes(s.version);
  $('alerts').hidden=!consoleRules;
  enabled=!!s.enforce;available=!!s.available;
@@ -521,9 +574,9 @@ function render(s){
  if(trialRunning)$('mode').textContent='Suspension test active';
  if(beta){
    $('resetNote').textContent='One limit across all games. Midnight reset at UTC'+(s.zone<0?'−':'+')+String(Math.floor(Math.abs(s.zone)/60)).padStart(2,'0')+':'+String(Math.abs(s.zone)%60).padStart(2,'0')+'.';
-   $('detail').textContent=available?'Suspension applies to unapproved games and expired time. This setting survives a Guardian restart.':'Suspension unavailable. Check both profiles and console compatibility.';
+   $('detail').textContent=available?'Suspension applies to blocked apps and timed apps at expiry. This setting survives a Guardian restart.':'Suspension unavailable. Check both profiles and console compatibility.';
    if(s.full)$('detail').textContent+=' Library full. Additional games cannot be monitored.';
-   if(!s.names.length)$('detail').textContent+=' No titles detected. Try Refresh games or launch a game with enforcement off.';
+   if(!s.names.length)$('detail').textContent+=' No titles detected. Try Refresh apps or launch a game with enforcement off.';
  }
  if(s.failed)$('detail').textContent='Suspension failed or the game changed. Enforcement is off.';
  updateButtons();
@@ -533,13 +586,15 @@ function render(s){
 
  const stale=['Unreachable','Stale','Review required'].includes(s.focus);
  $('stamp').textContent=s.device+' · '+(stale?'Unavailable':'Updated '+new Date().toLocaleTimeString());
- $('game').textContent=s.game||'No confirmed game';
+ $('game').textContent=s.game||(beta?'No confirmed app':'No confirmed game');
  currentIndex=s.game&&Number.isInteger(s.gameIndex)?s.gameIndex:-1;
  showCover($('playing'),currentIndex);
  $('ledger').textContent=(s.childName||'Child')+' · Playtime today';
  updateTime(s,stale);family(s,stale);
  if($('msg').textContent==='Dashboard unavailable') $('msg').textContent=dirty?'Unsaved changes':'';
- if(dirty||rev===s.rev)return;
+ if(dirty&&rev!==s.rev){$('msg').textContent='Another parent changed these rules. Reload before saving.';return}
+ if(dirty||rev===s.rev&&$('list').dataset.icons===(s.hiddenIcons||''))return;
+ $('list').dataset.icons=s.hiddenIcons||'';
  $('connectSettings').hidden=!beta||!Number.isInteger(s.connect);
  if(!$('connectSettings').hidden){
    $('connectMode').value=String(s.connect);
@@ -553,9 +608,55 @@ function render(s){
    $('connectMode').oninput()
  }
  rev=s.rev;$('wd').value=s.wd<0?'':s.wd;$('we').value=s.we<0?'':s.we;
+ if(beta){
+   $('appsHeading').textContent='Application controls';
+   $('appsHelp').textContent='Timed apps share the daily limit. Untimed apps stay available after time runs out. Blocked apps return to Home when suspension is on. Hiding an icon changes visibility only. Confirm with your PIN to apply immediately.';
+   $('defaultRow').hidden=false;appOptions($('defaultRule'),s.defaultRule??0)
+ }
  $('list').replaceChildren();
- s.names.forEach((name,i)=>{let label=document.createElement('label'),box=document.createElement('input');
- label.className='row';box.type='checkbox';box.checked=!!((beta?s.allow[i]==='1':s.mask&2**i));const title=document.createElement('span');title.textContent=name;label.append(title,box);$('list').append(label)});
+ $('list').dataset.rules=s.allow||'';
+ const headings=['PS5 games','PS4 games','Homebrew','Media apps','Other apps','Media shortcuts'];
+ const order=s.names.map((_,i)=>i);
+ if(beta)order.sort((a,b)=>s.categories[a]-s.categories[b]||s.names[a].localeCompare(s.names[b]));
+ let group=-1;
+ order.forEach(i=>{
+   const name=s.names[i],category=beta?Number(s.categories[i]):0;
+   if(beta&&category>=headings.length)return;
+   if(beta&&group!==category){
+     group=category;
+     const heading=document.createElement('h3');
+     heading.textContent=headings[group];$('list').append(heading);
+     if(group===5){
+       const note=document.createElement('small');
+       note.textContent='Guardian cannot reliably time or block these shortcuts independently.';
+       $('list').append(note)
+     }
+   }
+   const label=document.createElement(beta?'div':'label'),box=document.createElement(beta?'select':'input'),title=document.createElement('span');
+   label.className='row';title.textContent=name;
+   if(beta){
+     label.dataset.index=box.dataset.index=i;
+     box.setAttribute('aria-label',name+' access');
+     const flag=s.hiddenIcons?.[i],child=s.children.find(x=>x[0]===s.slot&&!x[3]);
+     if(child&&(flag==='0'||flag==='1')){
+       const toggle=document.createElement('button'),hidden=flag==='1';
+       toggle.type='button';toggle.className='visibility';
+       toggle.setAttribute('role','switch');toggle.setAttribute('aria-checked',String(hidden));
+       toggle.setAttribute('aria-label','Hide '+name+' from '+child[2]);
+       toggle.textContent='Hide from child';
+       toggle.onclick=()=>window.confirmIcon('/child/'+s.slot+'/icon/'+s.rev+'/'+child[1]+'/'+i+'/'+(hidden?0:1),name,child[2],hidden);
+       title.append(toggle)
+     }else{
+       const note=document.createElement('small');note.textContent='Visibility unavailable';title.append(note)
+     }
+     if(category===5){
+       const badge=document.createElement('small');badge.textContent='Shortcut';
+       label.append(title,badge);$('list').append(label);return
+     }
+     appOptions(box,s.allow[i]);
+   }else{box.type='checkbox';box.checked=!!(s.mask&2**i)}
+   label.append(title,box);$('list').append(label)
+ });
  overrides=s.days?.length===7?s.days.slice():null;
  $('schedule').hidden=!overrides;
  if(overrides)chooseDay(selected??s.today??0);

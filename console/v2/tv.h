@@ -2,7 +2,7 @@
 // contains the LAN address only. No login form or session data on the TV.
 #include <mbedtls/base64.h>
 static int64_t tv_until;
-static char tv_page[10240];
+static char tv_page[16384];
 static int tv_ready;
 
 static int prepare_tv(const char *url,const unsigned char *png,size_t size) {
@@ -24,7 +24,7 @@ static int prepare_tv(const char *url,const unsigned char *png,size_t size) {
         "<section><img alt='' src='data:image/png;base64,%s'><b>GUARDIAN CONNECT</b><h1>Connect your phone</h1>"
         "<p>1. Join the same home network as your PS5.</p><p>2. Scan the code with your camera.</p>"
         "<p>3. Check the certificate before continuing. SHA-256 should start with<br><b>%s</b></p>"
-        "<p>4. Set up or enter your parent PIN on your phone.</p><small>Press Circle to close</small></section></main></body></html>",
+        "<p>4. Set up or enter your parent PIN on your phone.</p><button id='check' style='font:inherit;padding:0.6vh 1vw;border-radius:1vh;background:#bcfa76;border:none' onclick=\"this.disabled=true;fetch('/guide/check',{method:'POST',headers:{'X-Guardian':'v2'}}).then(function(r){document.getElementById('check').innerText=r.ok?'Checking. Confirm on your phone.':'Open Updates on your phone.'})\">Check for updates</button> <small>Press Circle to close</small></section></main></body></html>",
         encoded,url,shield,fingerprint);
     return len>0 && (size_t)len<sizeof tv_page;
 }
@@ -53,6 +53,8 @@ static int tv_request(const char *request,const char *ip) {
     int user=current_user();
     if (user<=0 || (CHILD && (role!=2 || user!=ADULT || !mapped()))) return 0;
     // The tile is an explicit parent action, independent of startup preferences.
+    if(CHILD && route(request,"POST /guide/check") && strcasestr(request,"\r\nX-Guardian: v2\r\n"))
+        return update_start(0)?0:1;
     if (route(request,"GET /guide")) return 1;
     if (!route(request,"GET /connect")) return 0;
     int64_t now=now_ms(CLOCK_MONOTONIC);

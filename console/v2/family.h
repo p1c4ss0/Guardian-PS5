@@ -26,7 +26,7 @@ static int save_roster(Rules next,int omit) {
         *r=source==slot?next:family[source];
         if(omit>=0) r->revision=newest+1;
         if(r->connect!=next.connect) { r->connect=next.connect; r->revision++; }
-        memcpy(r->connect_mark,"GQR",3);
+        memcpy(r->connect_mark,"GQ",2); r->connect_mark[2]='R'+default_rule(r);
         if(!consistent(r,i) || mbedtls_sha256((unsigned char *)r,offsetof(Rules,checksum),r->checksum,0)) return -1;
     }
     if(count>1) {
@@ -64,7 +64,10 @@ static int load(void) {
         Rules *r=&snapshot.rows[i];
         if(mbedtls_sha256((unsigned char *)r,offsetof(Rules,checksum),sum,0) ||
            memcmp(sum,r->checksum,32)) return -1;
-        if(memcmp(r->connect_mark,"GQR",3)) r->connect=CONNECT_SETUP;
+        if(memcmp(r->connect_mark,"GQ",2) || r->connect_mark[2]<'R' || r->connect_mark[2]>'T') {
+            r->connect=CONNECT_SETUP;
+            memcpy(r->connect_mark,"GQR",3);
+        }
         if(!consistent(r,i)) return -1;
     }
     children=count;
