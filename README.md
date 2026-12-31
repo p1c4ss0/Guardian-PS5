@@ -1,25 +1,39 @@
 # Guardian for PS5
 
-Set a daily playtime limit, choose which games your child can play and give extra time from your phone. Guardian runs on your PS5. You use your phone’s browser to control it.
+![Guardian for PS5 · Manage games and playtime from your phone. Sample dashboard showing a child’s remaining allowance.](screenshots/guardian.png)
 
-**[Download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/Guardian.elf)** · [First time? Start here](#first-time-setup) · [Already using Guardian? Update it](#update-guardian)
+<p align="center">
+  <strong><a href="https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/Guardian.elf">Download Guardian.elf ↓</a> &nbsp; · &nbsp; <a href="#first-time-setup">First-time setup</a> &nbsp; · &nbsp; <a href="#update-guardian">Update Guardian</a></strong>
+</p>
+<p align="center">
+  <a href="#dashboard-preview">Dashboard</a> &nbsp; · &nbsp; <a href="#troubleshooting">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/users/p1c4ss0/projects/4">Roadmap</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml">Request a feature</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=bug.yml">Report a bug</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=help.yml">Get help</a>
+</p>
 
-**[💡 Request a feature](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml) · [🐛 Report a bug](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=bug.yml) · [Get help](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=help.yml) · [View roadmap](https://github.com/users/p1c4ss0/projects/4)**
+Give each child their own daily allowance and approved games. When they need a few more minutes to finish a race, grant extra time from your phone without changing tomorrow’s limit. Guardian runs on your PS5 and works over your home network.
 
-[Browse feature requests](https://github.com/p1c4ss0/Guardian-PS5/issues?q=is%3Aissue%20is%3Aopen%20label%3Aenhancement) and add a 👍 to the ones you want most. See the [release plan](ROADMAP.md) for upcoming milestones.
+> [!IMPORTANT]
+> **Requires a homebrew-enabled PS5 that can run `.elf` files.** The release candidate was tested on firmware **14.42**. Other firmware versions are unverified. [Compatibility and limits](#limits)
 
 ## What's new in v2.1.0
 
-- **Separate controls for each child.** Switch profiles on your phone to set limits, approve games and grant extra time independently.
-- **Guardian Connect in Media.** After pairing, Guardian installs a shortcut in the background. Open it on the parent profile to see the large QR code again.
-- **An easier address.** Try `https://guardian.local:8765/` on the same home network. The TV address still works if local discovery is unavailable.
-- **A reusable HTTPS certificate.** Guardian keeps its certificate across launches on the same IP address. Browsers can still show a warning.
+| Feature | How it works |
+| --- | --- |
+| **Family profiles** | Set limits, approve games and grant extra time separately for each child. |
+| **Guardian Connect** | After pairing, open **Media → Guardian Connect** on the parent profile to see the TV guide and QR code again. |
+| **Local address** | Try `https://guardian.local:8765/` on home Wi-Fi. If discovery fails, use the address on your TV. |
+| **Saved certificate** | Guardian reuses its HTTPS certificate on the same IP address. Your browser may still show a warning. [How to check it](#3-check-the-browser-warning) |
 
-[Release notes, ZIP and checksums](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.1.0) · [See the dashboard](#dashboard-preview)
+[Release notes, ZIP and checksums →](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.1.0)
+
+## Dashboard preview
+
+Sky has **16 min 24 sec left** today. The parent can add 15 minutes with one tap. These sample screens from an earlier build use fictional profiles and games. Select either image to see it at full size.
+
+| [Desktop dashboard](screenshots/dashboard.png) | [Phone dashboard](screenshots/mobile.png) |
+| :---: | :---: |
+| [<img src="screenshots/dashboard.png" width="350" alt="Family profiles, limits and game approvals on the desktop dashboard">](screenshots/dashboard.png) | [<img src="screenshots/mobile.png" width="270" alt="Mobile playtime clock, remaining allowance and extra-time controls">](screenshots/mobile.png) |
 
 ## First-time setup
-
-**Can your PS5 already run homebrew programs?** Guardian requires a console set up to run files ending in `.elf`. A standard, unmodified PS5 cannot run Guardian. Tested on firmware **14.42**. Other versions are unverified.
 
 **On the PS5** — Make sure you and your child have separate profiles. Close any games, select **your own adult profile** and stay on Home. Pair one child first. You can add more later. Profiles you do not add remain unrestricted.
 
@@ -89,15 +103,15 @@ The **TV code** is temporary. The **parent PIN** is a different six-digit number
 
 **On your phone**, tap **Show code on TV**. A six-digit code should appear on your PS5.
 
-![Guardian setup screen with the Show code on TV button](screenshots/pair.png)
+<img src="screenshots/pair.png" width="390" alt="Guardian setup screen with the Show code on TV button">
 
 Enter that TV code on your phone within five minutes. Tap **Find profiles**.
 
-![Check your TV screen with the temporary code field and Find profiles button](screenshots/code.png)
+<img src="screenshots/code.png" width="390" alt="Check your TV screen with the temporary code field and Find profiles button">
 
 Check that **Parent** shows your name. Tap **Child** and select your child’s profile. Check the time offset, enter your own new six-digit PIN twice and tap **Save and open dashboard**. Keep the PIN somewhere safe. There is no PIN recovery screen.
 
-![Choose a child profile screen with Alex as parent and Sky as child, and two empty PIN fields](screenshots/child.png)
+<img src="screenshots/child.png" width="390" alt="Choose a child profile screen with Alex as parent and Sky as child, and two empty PIN fields">
 
 **You’re connected when you see the playtime clock.** Bookmark the page. Next time, tap **Unlock dashboard** and enter your parent PIN. If you’ve already paired and see setup unexpectedly, stop and check that your saved settings are available.
 
@@ -116,15 +130,9 @@ On the dashboard, go to **Other local profiles**, select the next child and tap 
 
 To remove a child, switch the PS5 to the parent profile. Select the child in the dashboard, tap **Remove child**, check the name and confirm with your PIN. This erases that child’s Guardian settings and tracked time. Their PS5 profile and game saves stay intact. At least one child must remain.
 
-## Dashboard preview
-
-These earlier screenshots show the dashboard with fictional profiles, games and playtime. Sky has used 28 minutes and 36 seconds of a 45-minute allowance. The parent can grant extra time without changing the weekly schedule.
-
-| [Desktop dashboard](screenshots/dashboard.png) | [Mobile playtime view](screenshots/mobile.png) |
-| --- | --- |
-| ![Desktop view with the playtime gauge, family profiles, daily limits and game approvals](screenshots/dashboard.png) | ![Mobile view with remaining time, active game and extra-time buttons](screenshots/mobile.png) |
-
 ## Use the dashboard
+
+[Guardian Connect and stopping](#guardian-connect-and-stop-guardian) · [Automatic startup](#optional-automatic-startup) · [Troubleshooting](#troubleshooting)
 
 | Control | What to do |
 | --- | --- |
@@ -154,7 +162,8 @@ If single-title installation is unavailable, Guardian may request a console-wide
 2. **Back up** `/data/guardian-v2.bin` privately before upgrading. Leave the original in place. Your 2.0.x PIN, settings and playtime carry over. Version 1 settings do not migrate automatically.
 3. Update the existing Guardian entry in PLDMGR or send the new ELF once. Avoid duplicate autoload entries. Verify the fingerprint, unlock with your existing PIN and check the rules before enabling autoload.
 
-**Before adding a second child**, keep that backup. Version 2.0.x cannot read a multi-child file. To roll back, stop Guardian and restore the original backup privately. Changes made since that backup will be lost.
+> [!WARNING]
+> **Before adding a second child**, keep that backup. Version 2.0.x cannot read a multi-child file. To roll back, stop Guardian and restore the original backup privately. Changes made since that backup will be lost.
 
 ## Optional automatic startup
 
@@ -186,6 +195,15 @@ Guardian is independent homebrew, unaffiliated with Sony. The release candidate 
 For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/Guardian-v2.1.0-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/SHA256SUMS).
 
 </details>
+
+## Community
+
+**[💡 Request a feature](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml) · [🐛 Report a bug](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=bug.yml) · [Get help](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=help.yml)**
+
+[Browse feature requests](https://github.com/p1c4ss0/Guardian-PS5/issues?q=is%3Aissue%20is%3Aopen%20label%3Aenhancement) and add a 👍 to vote. Follow progress on the [live roadmap](https://github.com/users/p1c4ss0/projects/4) or read the [release plan](ROADMAP.md).
+
+> [!NOTE]
+> Issues are public. Leave out PINs, QR codes, profile names, network addresses and settings files.
 
 ## Build from source
 
