@@ -12,7 +12,7 @@
 Give each child their own daily allowance and approved games. When they need a few more minutes to finish a race, grant extra time from your phone without changing tomorrow’s limit. Guardian runs on your PS5 and works over your home network.
 
 > [!IMPORTANT]
-> **Requires a homebrew-enabled PS5 that can run `.elf` files.** Version 2.2.0 ran on firmware **14.42**. The 2.2.1 hardware check is pending. Other firmware versions are unverified. [Compatibility and limits](#limits)
+> **Requires a homebrew-enabled PS5 that can run `.elf` files.** The signed 2.2.0 → 2.2.1 upgrade was tested on a PS5 without a console restart. Version 2.2.0 was tested on firmware **14.42**. Other firmware versions are unverified. [Compatibility and limits](#limits)
 
 ## What's new in v2.2.1
 
@@ -208,7 +208,7 @@ To disable automatic startup, remove only Guardian from autoload. For an upgrade
 
 ## Limits
 
-Guardian is independent homebrew, unaffiliated with Sony. Version 2.2.0 ran on firmware 14.42. Earlier test builds confirmed icon visibility changes and isolated signed replacement on hardware. The stable build uses the production public key and passed local checks. Full restart persistence, live updates from a published feed and the new catalog installation still need hardware verification.
+Guardian is independent homebrew, unaffiliated with Sony. Version 2.2.0 ran on firmware 14.42. Earlier test builds confirmed icon visibility changes and isolated signed replacement on hardware. The stable build uses the production public key and passed local checks. The live signed upgrade from 2.2.0 passed. Full restart persistence and a fresh catalog installation remain unverified for this release.
 
 - Guardian needs to be running. It estimates foreground time, so focused menus and overlays can count. Unrecognised games and titles beyond the 256-entry catalogue are outside enforcement. Missing metadata may leave an ID or placeholder visible.
 - The allowance resets at midnight using the fixed UTC offset captured at setup. Daylight saving changes do not adjust this automatically.
