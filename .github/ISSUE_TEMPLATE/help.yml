@@ -1,0 +1,38 @@
+name: Help and support
+description: Get help with setup, pairing, playtime or another question.
+labels:
+- question
+body:
+- type: markdown
+  attributes:
+    value: This report is public. Please [search existing issues](https://github.com/p1c4ss0/Guardian-PS5/issues) first. If
+      you find a match, add a 👍 or a comment. Never share PINs, QR codes, profile names, IP addresses, settings files or unredacted
+      screenshots.
+- type: textarea
+  id: question
+  attributes:
+    label: Where are you stuck?
+    description: Tell us what you are trying to do and what you see.
+  validations:
+    required: true
+- type: input
+  id: version
+  attributes:
+    label: Guardian version
+    description: For example, v2.1.0. Enter unknown if unsure.
+  validations:
+    required: true
+- type: input
+  id: firmware
+  attributes:
+    label: PS5 firmware and browser
+    description: Include your browser if the issue involves the dashboard.
+  validations:
+    required: false
+- type: textarea
+  id: tried
+  attributes:
+    label: What have you tried?
+    description: Mention any steps from the setup guide you have completed.
+  validations:
+    required: false

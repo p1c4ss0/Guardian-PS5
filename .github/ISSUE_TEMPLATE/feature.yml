@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an improvement for families using Guardian.
+labels:
+- enhancement
+body:
+- type: markdown
+  attributes:
+    value: This report is public. Please [search existing issues](https://github.com/p1c4ss0/Guardian-PS5/issues) first. If
+      you find a match, add a 👍 or a comment. Never share PINs, QR codes, profile names, IP addresses, settings files or unredacted
+      screenshots.
+- type: textarea
+  id: need
+  attributes:
+    label: What would you like to do?
+    description: Describe a situation where Guardian could help.
+  validations:
+    required: true
+- type: textarea
+  id: solution
+  attributes:
+    label: How should it work?
+    description: What should the parent or child see?
+  validations:
+    required: true
+- type: textarea
+  id: alternatives
+  attributes:
+    label: What do you do today?
+    description: Describe any workaround you have tried.
+  validations:
+    required: false

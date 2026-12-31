@@ -4,6 +4,10 @@ Set a daily playtime limit, choose which games your child can play and give extr
 
 **[Download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/Guardian.elf)** · [First time? Start here](#first-time-setup) · [Already using Guardian? Update it](#update-guardian)
 
+**[💡 Request a feature](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml) · [🐛 Report a bug](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=bug.yml) · [Get help](https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=help.yml) · [View roadmap](ROADMAP.md)**
+
+[Browse feature requests](https://github.com/p1c4ss0/Guardian-PS5/issues?q=is%3Aissue%20is%3Aopen%20label%3Aenhancement) and add a 👍 to the ones you want most.
+
 ## What's new in v2.1.0
 
 - **Separate controls for each child.** Switch profiles on your phone to set limits, approve games and grant extra time independently.
