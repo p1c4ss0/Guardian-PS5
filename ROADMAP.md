@@ -9,7 +9,12 @@ Open a request to follow progress or add a 👍. Milestones are targets and may 
 | [Unscheduled requests](https://github.com/p1c4ss0/Guardian-PS5/issues?q=is%3Aopen%20is%3Aissue%20label%3Aenhancement%20no%3Amilestone) | [Homebrew approvals and playtime](https://github.com/p1c4ss0/Guardian-PS5/issues/1) | — | Independent rules for multiple children |
 | | [Two parents online at once](https://github.com/p1c4ss0/Guardian-PS5/issues/2) | | Guardian Connect in Media |
 | | [Stay signed in on trusted devices](https://github.com/p1c4ss0/Guardian-PS5/issues/3) | | Local discovery and reusable certificates |
+| | [Manual and optional automatic updates from Guardian Connect and the dashboard](https://github.com/p1c4ss0/Guardian-PS5/issues/4) | | |
+
+## Must-have feature
+
+[Native playtime countdown on the PS5 profile selection screen](https://github.com/p1c4ss0/Guardian-PS5/issues/5) will let each child see their remaining time before signing in. The release target depends on verifying native display support on the console.
 
 ## Looking ahead
 
-[v2.3.0](https://github.com/p1c4ss0/Guardian-PS5/milestone/2) is open for future planning. Ideas under consideration include hiding selected game tiles, showing time on the PS5 profile picker and a companion app. These have no release date. Track unscheduled ideas in the [Backlog](https://github.com/p1c4ss0/Guardian-PS5/milestone/3).
+[v2.3.0](https://github.com/p1c4ss0/Guardian-PS5/milestone/2) is open for future planning. Ideas under consideration include hiding selected game tiles and a companion app. These have no release date. Track unscheduled ideas in the [Backlog](https://github.com/p1c4ss0/Guardian-PS5/milestone/3).
