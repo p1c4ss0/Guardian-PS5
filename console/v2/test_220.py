@@ -198,7 +198,7 @@ def check():
     sign("2.1.0")
     parent.request("update/check")
     wait_for("invalid")
-    sign("2.2.2")
+    sign("2.2.3")
     signed=bundle.read_bytes()
     bundle.write_bytes(signed[:-1]+bytes([signed[-1]^1]))
     parent.request("update/check")
@@ -206,7 +206,7 @@ def check():
     bundle.write_bytes(signed)
     assert tv_check(True)=="Checking…"
     wait_for("ready")
-    assert "v2.2.2 verified" in tv_check()
+    assert "v2.2.3 verified" in tv_check()
     parent.request("update/apply","000000",403)
     install.write_bytes(b"unknown")
     parent.request("update/apply",PIN)
@@ -226,9 +226,9 @@ def check():
     wait_for("ready")
     parent.request("update/apply",PIN)
     wait_for("staged")
-    assert "v2.2.2 saved" in tv_check()
+    assert "v2.2.3 saved" in tv_check()
     assert install.read_bytes()==new.read_bytes()
-    install.with_suffix(".elf.2.2.1.previous").replace(install)
+    install.with_suffix(".elf.2.2.2.previous").replace(install)
     flat=folder/"payloads/Other/Guardian.elf"
     install.replace(flat)
     install=flat
@@ -240,9 +240,9 @@ def check():
     assert parent.request("state")["autoUpdate"]
     parent.request("update/check")
     wait_for("staged")
-    assert "v2.2.2 saved" in tv_check()
+    assert "v2.2.3 saved" in tv_check()
     assert install.read_bytes()==new.read_bytes()
-    assert install.with_suffix(".elf.2.2.1.previous").read_bytes()==b"previous"
+    assert install.with_suffix(".elf.2.2.2.previous").read_bytes()==b"previous"
     parent.request("update/off",PIN)
     assert parent.request("state")["allow"]==restored["allow"]
     halt()

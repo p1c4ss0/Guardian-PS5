@@ -68,7 +68,7 @@ static const char *tv_result(void) {
     if (!strcmp(update_status,"ready") || !strcmp(update_status,"staged")) {
         snprintf(message,sizeof message,"v%u.%u.%u %s",update_version/10000,update_version/100%100,update_version%100,
             !strcmp(update_status,"ready")?"verified. On your phone, open Guardian updates → Install for next launch."
-                                         :"saved. It will run next time Guardian starts.");
+                                         :update_auto?"saved. Guardian will restart in the background.":"saved. It will run next time Guardian starts.");
         return message;
     }
     return "Check Guardian updates on your phone for manual installation.";

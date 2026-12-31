@@ -4,14 +4,14 @@
   "payloads": [
     {
       "id": "guardian",
-      "name": "Guardian",
+      "name": "Guardian v2.2.2",
       "filename": "Guardian.elf",
-      "url": "https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.1/Guardian.elf",
+      "url": "https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/Guardian.elf",
       "description": "Manage daily playtime, app permissions and icon visibility per child.",
-      "version": "v2.2.1",
+      "version": "v2.2.2",
       "last_update": "2026-12-31",
       "category": "Utilities & Tools",
-      "checksum": "bc66505d7ce46475a51d1a27c4a9d0ceb71142558d4b5054421732aca73e4b2e",
+      "checksum": "b1f16e4550ca89a81498062f01ab8b97ca2e8655c312e684cd6e94291b912889",
       "author": "p1c4ss0",
       "icon_key": "d93d4dc0fcb9b9077396aaad2e366993cd19f743225685d417de6a791896c13c",
       "source": "https://github.com/p1c4ss0/Guardian-PS5",

@@ -34,6 +34,7 @@ static void tls_close(void) {
     mbedtls_pk_free(&key);
     fingerprint[0]=0;
 }
+static int require_existing_identity;
 static int tls_load(Identity *identity) {
     static mbedtls_x509write_cert writer;
     static unsigned char der[2048];
@@ -44,7 +45,7 @@ static int tls_load(Identity *identity) {
     mbedtls_ssl_config_init(&config);
     mbedtls_ssl_init(&channel);
     int loaded=restore_identity(identity,&key,&cert);
-    if(loaded<0) return -1;
+    if(loaded<0 || (!loaded && require_existing_identity)) return -1;
     if(!loaded) {
     if (random_bytes(NULL,serial,sizeof serial) ||
         mbedtls_pk_setup(&key,mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY)) ||

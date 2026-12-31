@@ -215,7 +215,7 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 <div class="line"><button type="button" id="checkUpdate">Check for updates</button>
 <button type="button" id="applyUpdate" hidden>Install for next launch</button></div>
 <label class="row">Automatic stable updates<input type="checkbox" id="autoUpdate"></label>
-<small>Checks download a signed update from GitHub when available. Automatic mode checks daily. The new build takes effect on the next launch. Your PS5 stays on.</small>
+<small>Checks download a signed update from GitHub when available. Automatic mode checks daily. With automatic updates on, Guardian restarts in the background, even during play. Tracking pauses briefly. Manual updates wait for the next launch. Your PS5 stays on.</small>
 <p><a style="color:var(--lime)" target="_blank" rel="noreferrer" href="https://github.com/p1c4ss0/Guardian-PS5/releases/latest">Release notes and manual download ↗</a></p>
 </section>
 <section id="alerts" style="margin-top:18px" hidden><h2>PS5 notifications</h2>
@@ -541,10 +541,10 @@ function render(s){
  if(beta&&s.update){
    $('updates').hidden=false;
    const v=s.candidate,release=[Math.floor(v/10000),Math.floor(v/100)%100,v%100].join('.');
-   const text={disabled:'This build has no signing key. Use the manual download.',idle:'Check for a newer stable build.',checking:'Checking for a signed release…',offline:'Could not reach GitHub. Try again later.',none:'No signed upgrade is available for this build.',invalid:'Verification failed. Your installed copy is unchanged.',ready:'Version '+release+' verified and ready.',saving:'Saving the update…',staged:'Version '+release+' saved for the next launch.',manual:'Cannot safely replace this copy. Update manually using PLDMGR.'};
+   const text={disabled:'This build has no signing key. Use the manual download.',idle:'Check for a newer stable build.',checking:'Checking for a signed release…',offline:'Could not reach GitHub. Try again later.',none:'No signed upgrade is available for this build.',invalid:'Verification failed. Your installed copy is unchanged.',ready:'Version '+release+' verified and ready.',saving:'Saving the update…',staged:'Version '+release+(s.autoUpdate?' saved. Guardian will restart in the background.':' saved for the next launch.'),updated:'Update complete. Guardian restarted successfully.',rollback:'Restart failed. Previous version restored. Check PLDMGR before retrying.',recovery:'Restart failed. Check the installed copy before stopping Guardian.',manual:'Cannot safely replace this copy. Update manually using PLDMGR.'};
    $('updateState').textContent='Running '+s.version+' · '+text[s.update];
    $('applyUpdate').hidden=s.update!=='ready';
-   $('checkUpdate').disabled=['disabled','saving','checking','staged'].includes(s.update);
+   $('checkUpdate').disabled=['disabled','saving','checking','staged','recovery'].includes(s.update);
    $('autoUpdate').disabled=s.update==='disabled'||s.update==='saving';
    $('autoUpdate').checked=!!s.autoUpdate;
  }

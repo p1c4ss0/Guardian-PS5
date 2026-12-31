@@ -102,7 +102,7 @@ async function onboarding(){
  get('applyUpdate').onclick=()=>secureAction('/update/apply','Install the verified update?','Keep a backup and use the new build next time Guardian starts. Enter your parent PIN.','Install update');
  get('autoUpdate').oninput=e=>{
    e.stopPropagation();const on=e.target.checked;e.target.checked=!on;
-   secureAction(on?'/update/on':'/update/off',on?'Enable automatic updates?':'Disable automatic updates?', 'Automatic updates check GitHub daily and install verified stable builds for the next launch. Enter your parent PIN.',on?'Enable':'Disable')
+   secureAction(on?'/update/on':'/update/off',on?'Enable automatic updates?':'Disable automatic updates?', 'Automatic updates check GitHub daily and restart Guardian in the background, even during play. Tracking pauses briefly during restart. Enter your parent PIN.',on?'Enable':'Disable')
  };
  get('revoke').onclick=()=>secureAction('/revoke','Sign out other devices?','This removes trusted access from every other browser. Enter the parent PIN to continue.','Sign out others');
 

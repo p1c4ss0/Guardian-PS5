@@ -103,8 +103,8 @@ static int live_slot;
 static int local_network(struct in_addr);
 #include "mdns.h"
 #include "qr_icon.h"
-#define GUARDIAN_VERSION "2.2.1"
-#define GUARDIAN_BUILD 20201
+#define GUARDIAN_VERSION "2.2.2"
+#define GUARDIAN_BUILD 20202
 #include "tile.h"
 #include "updates.h"
 #include "tv.h"
@@ -494,7 +494,7 @@ static int debug_connect(const char *body) {
 #endif
 
 // Autoload may occur before a user signs in. Wait for a local display.
-static int announced;
+static int announced,quiet_start;
 static void announce(void) {
     if (announced) return;
     if (!dashboard_ip.s_addr) return;
@@ -507,6 +507,13 @@ static void announce(void) {
 #else
     int target=current_user();
     if (target<=0) return;
+    if(quiet_start) {
+        // Keep the Media shortcut available without launching a browser.
+        if(save_qr(url)) tv_ready=prepare_tv(url,qr_png,sizeof qr_png);
+        announced=1;
+        quiet_start=0;
+        return;
+    }
     char title[64],body[96];
     snprintf(title,sizeof title,"\"%s\"",url);
     snprintf(body,sizeof body,"SHA-256 %s  %s",fingerprint,
@@ -520,32 +527,27 @@ static void announce(void) {
 #endif
     announced=1;
 }
+#include "relaunch.h"
 int main(void) {
-    stage("entered",0);
+    Ticket ticket;
+    int incoming=candidate_ticket(&ticket);
+    if(incoming<0) return 1;
+    quiet_start=incoming;
+    if(!incoming) stage("entered",0);
 #ifndef __APPLE__
     typedef int (*name_fn)(const char *);
     name_fn set_name=(name_fn)dlsym(RTLD_DEFAULT,"sceKernelSetProcessName");
     if (set_name) set_name("Guardian.elf");
 #endif
     signal(SIGPIPE,SIG_IGN);
-    int server=socket(AF_INET,SOCK_STREAM,0);
-    if (server<0) return fail("socket");
-    int yes=1;
-    setsockopt(server,SOL_SOCKET,SO_REUSEADDR,&yes,sizeof yes);
-    struct sockaddr_in address={0};
-    address.sin_len=sizeof address;
-    address.sin_family=AF_INET; address.sin_port=htons(8765);
-#ifdef __APPLE__
-    address.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
-#endif
-    if (bind(server,(struct sockaddr*)&address,sizeof address)) return fail("bind");
-    if (listen(server,5)) return fail("listen");
-    stage("listening",0);
+    int server=incoming?-1:dashboard_listener();
+    if(!incoming && server<0) return fail("listen");
+    if(!incoming) stage("listening",0);
     struct timeval timeout={1,0};
     // poll limits the listener wait. Only connected sockets need receive timeouts.
     if (load()) fault=1;
     else if(CHILD) load_trust();
-    stage(fault ? "storage-error" : "storage-ready",0);
+    if(!incoming) stage(fault ? "storage-error" : "storage-ready",0);
 #ifndef __APPLE__
     sceUserServiceInitialize(NULL);
     init_notifications();
@@ -558,8 +560,23 @@ int main(void) {
     suspend_app=simulate;
     (void)shield_png;
 #endif
-    if (!fault) { scan(); update_init(); }
-    stage("waiting-for-network",0);
+    if(!fault && CHILD) slot=present_slot(slot);
+    if(incoming && (fault || !CHILD || !mapped() || !suspend_app || !update_key[0])) return 1;
+    if(!fault) { scan(); update_init(); }
+    if(incoming) {
+        select_address();
+        require_existing_identity=1;
+        if(!dashboard_ip.s_addr || tls_init()) return 1;
+        require_existing_identity=0;
+        server=accept_transfer(&ticket);
+        if(server<0) return 1;
+        mdns_start();
+    }
+    if(incoming) {
+        stage("ready",0);
+        update_status="updated";
+    } else stage("waiting-for-network",0);
+    int transferred=0;
     int64_t next=0,network_check=0;
     for (;;) {
         if (now_ms(CLOCK_MONOTONIC)>=next) {
@@ -586,6 +603,8 @@ int main(void) {
             }
             tile_check();
             update_poll();
+            if(server<0) server=dashboard_listener();
+            if(server>=0 && relaunch_staged(&server)) {transferred=1;break;}
             if(!announced) announce();
             next=now_ms(CLOCK_MONOTONIC)+850;
         }
@@ -622,14 +641,14 @@ int main(void) {
         close(fd);
         if (stopping) break;
     }
-    if(mdns_fd>=0 && phase>=4) mdns_send(0,0);
+    if(!transferred && mdns_fd>=0 && phase>=4) mdns_send(0,0);
     mdns_close();
-    close(server);
+    if(server>=0) close(server);
     // Do not signal a clean shutdown while registration is still active.
     if(tile_running && pthread_join(tile_thread,NULL)) return fail("tile-join");
     if(update_busy && pthread_join(update_thread,NULL)) return fail("update-join");
     free(bundle);
-    stage("stopped",0);
+    if(!transferred) stage("stopped",0);
     tls_close();
 #ifndef __APPLE__
     sceUserServiceTerminate();

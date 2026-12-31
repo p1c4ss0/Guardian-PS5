@@ -59,6 +59,10 @@ static int find_copy(const char *base,int depth,char path[512]) {
     }
     return closedir(dir) ? -1 : result;
 }
+// Set by the worker, read only after join. Keep both validated digests
+// so recovery never overwrites a copy changed independently by the parent.
+static char installed_path[512],previous_path[544];
+static unsigned char prior_digest[32],next_digest[32];
 static int install_bundle(void) {
     if(!verify_bundle()) return -1;
     struct stat st,after;
@@ -75,13 +79,16 @@ static int install_bundle(void) {
     close(fd);
     snprintf(backup,sizeof backup,"%s." GUARDIAN_VERSION ".previous",path);
     snprintf(tmp,sizeof tmp,"%s.next",path);
-    if(!ok || write_new(tmp,bundle+48,read_u32(bundle+12),st.st_mode&0777)) {free(old);return -1;}
+    if(!ok || mbedtls_sha256(bundle+48,read_u32(bundle+12),next_digest,0) || write_new(tmp,bundle+48,read_u32(bundle+12),st.st_mode&0777)) {free(old);return -1;}
     ok=!write_new(backup,old,st.st_size,st.st_mode&0777);
     free(old);
     if(!ok || lstat(path,&after)||after.st_ino!=st.st_ino||after.st_size!=st.st_size||
        after.st_mtime!=st.st_mtime || rename(tmp,path)) {
         unlink(tmp); if(ok) unlink(backup); return -1;
     }
+    strcpy(installed_path,path);
+    strcpy(previous_path,backup);
+    memcpy(prior_digest,hash,32);
     return 0;
 }
 static int auto_setting(int enable) {
@@ -116,7 +123,7 @@ static void *update_worker(void *apply) {
     return NULL;
 }
 static int update_start(int apply) {
-    if(!update_key[0]||update_busy||!CHILD||fault||!strcmp(update_status,"staged")||
+    if(!strcmp(update_status,"recovery")||!update_key[0]||update_busy||!CHILD||fault||!strcmp(update_status,"staged")||
        (apply && strcmp(update_status,"ready"))) return -1;
     __atomic_store_n(&update_done,0,__ATOMIC_RELAXED);
     if(pthread_create(&update_thread,NULL,update_worker,apply?&update_busy:NULL)) return -1;
@@ -134,6 +141,6 @@ static void update_poll(void) {
             update_version=read_u32(bundle+8);
             if(update_auto) update_start(1);
         }
-    } else if(update_auto && now_ms(CLOCK_MONOTONIC)>=update_next && !tile_running)
+    } else if(update_auto && strcmp(update_status,"staged") && strcmp(update_status,"recovery") && now_ms(CLOCK_MONOTONIC)>=update_next && !tile_running)
         update_start(0);
 }

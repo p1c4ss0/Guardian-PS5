@@ -3,7 +3,7 @@
 ![Guardian for PS5 · Manage games and playtime from your phone. Sample dashboard showing a child’s remaining allowance.](screenshots/guardian.png)
 
 <p align="center">
-  <strong><a href="https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.1/Guardian.elf">Download Guardian.elf ↓</a> &nbsp; · &nbsp; <a href="#first-time-setup">First-time setup</a> &nbsp; · &nbsp; <a href="#update-guardian">Update Guardian</a></strong>
+  <strong><a href="https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/Guardian.elf">Download Guardian.elf ↓</a> &nbsp; · &nbsp; <a href="#first-time-setup">First-time setup</a> &nbsp; · &nbsp; <a href="#update-guardian">Update Guardian</a></strong>
 </p>
 <p align="center">
   <a href="#dashboard-preview">Dashboard</a> &nbsp; · &nbsp; <a href="#troubleshooting">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/users/p1c4ss0/projects/4">Roadmap</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml">Request a feature</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=bug.yml">Report a bug</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=help.yml">Get help</a>
@@ -12,11 +12,13 @@
 Give each child their own daily allowance and approved games. When they need a few more minutes to finish a race, grant extra time from your phone without changing tomorrow’s limit. Guardian runs on your PS5 and works over your home network.
 
 > [!IMPORTANT]
-> **Requires a homebrew-enabled PS5 that can run `.elf` files.** The signed 2.2.0 → 2.2.1 upgrade was tested on a PS5 without a console restart. Version 2.2.0 was tested on firmware **14.42**. Other firmware versions are unverified. [Compatibility and limits](#limits)
+> **Requires a homebrew-enabled PS5 that can run `.elf` files.** Tested on firmware **14.42**. Other firmware versions are unverified. [Compatibility and limits](#limits)
 
-## What's new in v2.2.1
+## What's new in v2.2.2
 
-Guardian Connect now shows the **running version** beside its title on the TV. **Check for updates** tells you whether a signed update is available, verified or saved for the next launch. [Upgrade from 2.2.0](#signed-updates).
+**Guardian can now restart itself after a signed automatic update, even during a game.** It saves playtime and checks that the new copy can load the family settings and take over the dashboard. If startup fails before the handoff finishes, Guardian tries to restore the previous copy.
+
+**Using 2.2.0 or 2.2.1?** [Follow these four steps](#signed-updates) to start 2.2.2 once. Automatic relaunch works on future updates after 2.2.2 is running.
 
 ### Also available in 2.2
 
@@ -28,7 +30,7 @@ Guardian Connect now shows the **running version** beside its title on the TV. *
 | **Trusted devices** | Remember a private browser for 30 days and sign other devices out. |
 | **Signed updates** | Check for future releases in Guardian Connect or the dashboard. Automatic updates are optional. |
 
-[Release notes, ZIP and checksums →](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.2.1)
+[Release notes, ZIP and checksums →](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.2.2)
 
 ## Dashboard preview
 
@@ -63,14 +65,14 @@ Pick the row that matches what you already use. You only need **one** method.
    https://raw.githubusercontent.com/p1c4ss0/Guardian-PS5/main/payloads.json
    ```
 
-3. Open **Get Payloads**, choose **Guardian for PS5**, then download **Guardian**. The PS5 needs internet access for this download.
+3. Open **Get Payloads**, choose **Guardian for PS5**, then download **Guardian v2.2.2**. If the old name appears, refresh the source. The PS5 needs internet access for this download.
 4. Return to your downloaded payloads. Select **Guardian** and launch it once. Leave automatic startup off for now.
 
 **Look at your TV.** When you see the green shield or a large QR code, [skip to step 2](#connect-your-phone). You’re done with PLDMGR for now.
 
 #### Install with PS5Upload
 
-1. On your computer, [download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.1/Guardian.elf). Look in **Downloads**. You can send this file as it is. No ZIP or terminal needed.
+1. On your computer, [download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/Guardian.elf). Look in **Downloads**. You can send this file as it is. No ZIP or terminal needed.
 2. Open **PS5Upload** and select your PS5. If it isn’t listed, go to **Connection → Add a PS5 → Scan** and select your console.
 3. If you think Guardian may already be running, check **All processes and ports** for `Guardian.elf`. If you see it, skip to step 2 below.
 4. Open **Payloads → Send payload**, choose the downloaded **Guardian.elf** file and send it **once**.
@@ -178,18 +180,22 @@ If single-title installation is unavailable, Guardian may request a console-wide
 
 ### Signed updates
 
-**Already running 2.2.0?** Back up your existing Guardian files and follow these steps.
+**Already running 2.2.0 or 2.2.1?** Back up your existing Guardian files first. Keep one original Guardian.elf in PLDMGR and avoid installing other payloads during an update.
 
-1. Pick **Media → Guardian Connect → Check for updates** on the PS5. In 2.2.0, “Checking. Confirm on your phone.” means the check started. You won't get a push notification.
-2. Scan the QR code or open your existing parent dashboard. Unlock it and scroll to **Guardian updates**. Wait for **Version 2.2.1 verified and ready**.
-3. Choose **Install for next launch** and confirm with your parent PIN. Wait until the dashboard says the update is saved. The current session continues running 2.2.0.
-4. To switch without rebooting, save your game and use **Stop Guardian**. Once Guardian.elf has exited, start the updated entry once in PLDMGR. Tracking pauses between launches. Reopen Guardian Connect and look for **v2.2.1** beside the heading.
+1. Unlock the parent dashboard on your phone. Scroll to **Guardian updates** and tap **Check for updates**. You can also start the check from **Media → Guardian Connect** on the PS5.
+2. Wait for **Version 2.2.2 verified and ready**. Tap **Install for next launch** and enter your parent PIN. If it already says the update is saved, skip to step 3.
+3. To switch without rebooting, save game progress and tap **Stop Guardian** on your phone. Wait for Guardian.elf to exit, then launch the updated entry once in PLDMGR. Tracking and restrictions pause between launches.
+4. Open **Media → Guardian Connect** and look for **v2.2.2** beside the heading. Check your rules in the dashboard. PLDMGR can retain an older label on a previously installed copy.
 
-If the check fails, use the manual steps above. Skip installation if the update is already saved.
+If a previous update is already saved, start that version first and check again. If Guardian cannot verify or replace your copy, follow the manual steps above.
 
-Open **Guardian updates → Check for updates** on the dashboard or **Media → Guardian Connect → Check for updates** on the TV. Confirm **Install for next launch** with your parent PIN on the dashboard. **Automatic stable updates** is off by default. Enabling it allows daily checks and installation without further prompts. Checks contact GitHub for a file specific to the installed version. Regular playtime tracking works offline.
+### Automatic updates after 2.2.2 is running
 
-Keep exactly one original Guardian.elf in PLDMGR and avoid installing other payloads during an update. Guardian checks the signature and installed file hash, then saves the old copy with a .previous suffix. The running version changes on your next launch. PLDMGR may still display the previous label. Confirm the version on the dashboard. Use the manual steps if the current file is missing, duplicated or modified.
+In **Guardian updates**, turn on **Automatic stable updates** and confirm with the parent PIN. This is optional and off by default. Guardian checks GitHub daily and can install verified updates without another prompt. Playtime tracking works offline.
+
+For automatic relaunch, use a managed local or catalog entry with PLDMGR running and its payload API enabled. Tested with PLDMGR 0.6.6. Guardian restarts in the background without opening the QR tutorial. Tracking can pause briefly. Reload the dashboard and unlock it again if needed. With automatic updates off, a manual update waits for the next launch.
+
+Guardian keeps a versioned `.previous` file. If the new copy cannot take over, the old process tries to restore the previous ELF after checking both files. If you see a recovery warning, check the installed copy before stopping Guardian. Recovery covers startup through dashboard handoff. It cannot recover from power loss or a later crash.
 
 ## Optional automatic startup
 
@@ -208,7 +214,7 @@ To disable automatic startup, remove only Guardian from autoload. For an upgrade
 
 ## Limits
 
-Guardian is independent homebrew, unaffiliated with Sony. Version 2.2.0 ran on firmware 14.42. Earlier test builds confirmed icon visibility changes and isolated signed replacement on hardware. The stable build uses the production public key and passed local checks. The live signed upgrade from 2.2.0 passed. Full restart persistence and a fresh catalog installation remain unverified for this release.
+Guardian is independent homebrew, unaffiliated with Sony. A private signed rehearsal on PS5 verified background relaunch during play, saved rules and resumed playtime. Failure recovery was tested on a Mac. A public automatic upgrade starting from 2.2.2, a fresh catalog installation and cold-start autoload for this build remain unverified.
 
 - Guardian needs to be running. It estimates foreground time, so focused menus and overlays can count. Unrecognised games and titles beyond the 256-entry catalogue are outside enforcement. Missing metadata may leave an ID or placeholder visible.
 - The allowance resets at midnight using the fixed UTC offset captured at setup. Daylight saving changes do not adjust this automatically.
@@ -218,7 +224,7 @@ Guardian is independent homebrew, unaffiliated with Sony. Version 2.2.0 ran on f
 <details>
 <summary>Optional download check for advanced users</summary>
 
-For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.1/Guardian-v2.2.1-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.1/SHA256SUMS).
+For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/Guardian-v2.2.2-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/SHA256SUMS).
 
 </details>
 
