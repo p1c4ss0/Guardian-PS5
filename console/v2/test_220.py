@@ -33,6 +33,15 @@ class Browser:
         if status==200:
             return json.loads(data)
 
+def tv_check(start=False, status=200):
+    conn=http.client.HTTPConnection("127.0.0.1",8765,timeout=6)
+    conn.request("POST" if start else "GET","/guide/check" if start else "/guide/status",headers={"X-Guardian":"v2"})
+    response=conn.getresponse()
+    data=response.read().decode()
+    conn.close()
+    assert response.status==status and not response.getheader("Set-Cookie")
+    return data
+
 def wait_for(expected):
     for _ in range(60):
         state=parent.request("state")
@@ -55,6 +64,7 @@ def halt():
 def check():
     parent.request("pair")
     parent.request("profiles",proc.stdout.readline().strip())
+    tv_check(status=400)
     parent.request("setup/0/1/0",PIN)
     second.request("login",PIN,trust=True)
     stale=second.request("state")
@@ -188,14 +198,15 @@ def check():
     sign("2.1.0")
     parent.request("update/check")
     wait_for("invalid")
-    sign("2.2.1")
+    sign("2.2.2")
     signed=bundle.read_bytes()
     bundle.write_bytes(signed[:-1]+bytes([signed[-1]^1]))
     parent.request("update/check")
     wait_for("invalid")
     bundle.write_bytes(signed)
-    parent.request("update/check")
+    assert tv_check(True)=="Checking…"
     wait_for("ready")
+    assert "v2.2.2 verified" in tv_check()
     parent.request("update/apply","000000",403)
     install.write_bytes(b"unknown")
     parent.request("update/apply",PIN)
@@ -215,8 +226,9 @@ def check():
     wait_for("ready")
     parent.request("update/apply",PIN)
     wait_for("staged")
+    assert "v2.2.2 saved" in tv_check()
     assert install.read_bytes()==new.read_bytes()
-    install.with_suffix(".elf.2.2.0.previous").replace(install)
+    install.with_suffix(".elf.2.2.1.previous").replace(install)
     flat=folder/"payloads/Other/Guardian.elf"
     install.replace(flat)
     install=flat
@@ -228,8 +240,9 @@ def check():
     assert parent.request("state")["autoUpdate"]
     parent.request("update/check")
     wait_for("staged")
+    assert "v2.2.2 saved" in tv_check()
     assert install.read_bytes()==new.read_bytes()
-    assert install.with_suffix(".elf.2.2.0.previous").read_bytes()==b"previous"
+    assert install.with_suffix(".elf.2.2.1.previous").read_bytes()==b"previous"
     parent.request("update/off",PIN)
     assert parent.request("state")["allow"]==restored["allow"]
     halt()

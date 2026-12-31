@@ -16,17 +16,19 @@ static void redirect_browser(int fd, const char *ip, const char *host_header) {
                   !strncmp(request,"HEAD / HTTP/1.1\r\n",17)) &&
                   (alias || strcasestr(request,host_header));
         int len;
-        if (tv_request(request,ip)) {
-            len=snprintf(response,sizeof response,"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
-                "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n",strlen(tv_page));
+        int tv=tv_request(request,ip);
+        if (tv) {
+            const char *body=tv==2?tv_result():tv_page;
+            len=snprintf(response,sizeof response,"HTTP/1.1 200 OK\r\nContent-Type: text/%s; charset=utf-8\r\n"
+                "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n",tv==2?"plain":"html",strlen(body));
             if (transmit(&fd,(unsigned char *)response,len)!=len) return;
             size_t off=0;
-            while (off<strlen(tv_page)) {
-                int sent=transmit(&fd,(unsigned char *)tv_page+off,strlen(tv_page)-off);
+            while (off<strlen(body)) {
+                int sent=transmit(&fd,(unsigned char *)body+off,strlen(body)-off);
                 if (sent<=0) return;
                 off+=sent;
             }
-            tv_until=0;
+            if (tv==1) tv_until=0;
             return;
         }
         if (root)

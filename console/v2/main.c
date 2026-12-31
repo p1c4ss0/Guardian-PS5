@@ -103,8 +103,8 @@ static int live_slot;
 static int local_network(struct in_addr);
 #include "mdns.h"
 #include "qr_icon.h"
-#define GUARDIAN_VERSION "2.2.0"
-#define GUARDIAN_BUILD 20200
+#define GUARDIAN_VERSION "2.2.1"
+#define GUARDIAN_BUILD 20201
 #include "tile.h"
 #include "updates.h"
 #include "tv.h"

@@ -13,6 +13,7 @@ import tempfile
 import time
 
 demo = Path(".build/v2/demo").resolve()
+expected_version = "2.2.1"
 with tempfile.TemporaryDirectory() as folder:
     meta = Path(folder, "appmeta")
     meta.mkdir()
@@ -42,6 +43,8 @@ with tempfile.TemporaryDirectory() as folder:
             assert res.status==expected and not res.getheader("Set-Cookie")
             if expected==200:
                 assert base64.b64encode(icon) in data and b"Connect your phone" in data
+                assert f"<span class='version'>v{expected_version}</span>".encode() in data
+                assert b"/guide/status" in data and b"Checking. Confirm" not in data
                 assert prefix.encode() in data and b"https://127.0.0.1:8765/" in data
                 assert base64.b64encode(Path(folder,"guardian-connect.png").read_bytes()) in data
             else:
@@ -290,7 +293,7 @@ with tempfile.TemporaryDirectory() as folder:
                 request("setup/0/1/330","012345")
                 s=request("state")
                 assert s["tile"] in ("waiting","installing","unavailable")
-                assert s["version"]=="2.2.0" and s["connect"]==0
+                assert s["version"]==expected_version and s["connect"]==0
                 assert s["childName"]=="River" and not s["enforce"] and s["allow"]=="0"*42
                 assert s["names"][1]=='Example "Racing"'
                 assert request(s["avatars"]["child"][1:])==icon

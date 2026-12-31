@@ -542,7 +542,7 @@ function render(s){
    $('updates').hidden=false;
    const v=s.candidate,release=[Math.floor(v/10000),Math.floor(v/100)%100,v%100].join('.');
    const text={disabled:'This build has no signing key. Use the manual download.',idle:'Check for a newer stable build.',checking:'Checking for a signed release…',offline:'Could not reach GitHub. Try again later.',none:'No signed upgrade is available for this build.',invalid:'Verification failed. Your installed copy is unchanged.',ready:'Version '+release+' verified and ready.',saving:'Saving the update…',staged:'Version '+release+' saved for the next launch.',manual:'Cannot safely replace this copy. Update manually using PLDMGR.'};
-   $('updateState').textContent='Installed '+s.version+' · '+text[s.update];
+   $('updateState').textContent='Running '+s.version+' · '+text[s.update];
    $('applyUpdate').hidden=s.update!=='ready';
    $('checkUpdate').disabled=['disabled','saving','checking','staged'].includes(s.update);
    $('autoUpdate').disabled=s.update==='disabled'||s.update==='saving';
