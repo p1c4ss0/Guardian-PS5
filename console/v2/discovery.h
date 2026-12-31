@@ -78,10 +78,13 @@ static int discover(const char *title) {
     if (!title_id(title)) return -1;
     for (int i=0;i<rules.count;i++) if (!strcmp(title,ids[i])) return i;
     if (rules.count==CAP) { full=1; return -1; }
-    int i=rules.count++;
-    memcpy(ids[i],title,10);
-    rules.allow[i]='0';
-    rules.revision++;
+    int i=rules.count;
+    for(int j=0;j<children;j++) {
+        Rules *r=&family[j];
+        memcpy(r->titles[i],title,10);
+        r->allow[i]='0'; r->allow[i+1]=0;
+        r->count++; r->revision++;
+    }
     title_name(i);
     return i;
 }
@@ -106,6 +109,7 @@ static int profiles(Profile *out) {
 #ifdef __APPLE__
     out[0]=(Profile){11,"\"Sky\""}; out[1]=(Profile){22,"\"River\""};
     count=2;
+    if(!access("third",F_OK)) { out[2]=(Profile){33,"\"Lake\""}; count++; }
 #else
     int users[64]={0};
     if (sceUserServiceGetRegisteredUserIdList(users)) return 0;
@@ -130,6 +134,7 @@ static int current_user(void) {
 static int mapped(void) {
     Profile list[16];
     int count=profiles(list),found=0;
+    strcpy(profile_names[1],"null"); strcpy(profile_names[2],"null");
     for (int i=0;i<count;i++) {
         int r=list[i].id==CHILD?1:list[i].id==ADULT?2:0;
         if (r) { strcpy(profile_names[r],list[i].name); found|=r; }

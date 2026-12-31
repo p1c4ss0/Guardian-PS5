@@ -58,7 +58,14 @@ typedef struct {
 } Rules;
 _Static_assert(offsetof(Rules,connect)==52 && offsetof(Rules,day)==56 &&
                offsetof(Rules,checksum)==2957 && sizeof(Rules)==2992,"v2 rules layout");
-static Rules rules={.tag=TAG,.revision=1,.wd=-1,.we=-1,.days={-2,-2,-2,-2,-2,-2,-2}};
+enum { MAX_CHILDREN=15 };
+static int slot,children=1;
+static Rules family[MAX_CHILDREN]={{.tag=TAG,.revision=1,.wd=-1,.we=-1,.days={-2,-2,-2,-2,-2,-2,-2}}};
+#define rules (family[slot])
+static int child_slot(int uid) {
+    for(int i=0;i<children;i++) if(uid>0 && family[i].child==uid) return i;
+    return -1;
+}
 #define CHILD rules.child
 #define ADULT rules.adult
 #define ids rules.titles
@@ -80,49 +87,47 @@ static int valid(const Rules *r) {
         if (r->titles[i][9] || !title_id(r->titles[i]) || (r->allow[i]!='0' && r->allow[i]!='1')) return 0;
     return 1;
 }
-static int persist(Rules next) {
-    if (next.connect>CONNECT_NOTIFY) return -1;
-    memcpy(next.connect_mark,"GQR",3);
-    if (!valid(&next) || mbedtls_sha256((unsigned char *)&next,offsetof(Rules,checksum),next.checksum,0)) return -1;
-    const char *tmp=FILEPATH ".tmp";
-    int fd=open(tmp,O_CREAT|O_WRONLY|O_TRUNC|O_NOFOLLOW,0600);
-    if (fd<0) return -1;
-    int ok=write(fd,&next,sizeof next)==sizeof next && fsync(fd)==0;
-    if (close(fd)||!ok||rename(tmp,FILEPATH)) return -1;
-    rules=next;
-    return 0;
-}
-static int load(void) {
-    int fd=open(FILEPATH,O_RDONLY|O_NOFOLLOW);
-    if (fd<0) return errno==ENOENT ? 0 : -1;
-    Rules saved;
-    unsigned char sum[32],extra;
-    int ok=read(fd,&saved,sizeof saved)==sizeof saved && read(fd,&extra,1)==0;
-    close(fd);
-    if (!ok || !valid(&saved) || mbedtls_sha256((unsigned char *)&saved,offsetof(Rules,checksum),sum,0) ||
-        memcmp(saved.checksum,sum,sizeof sum)) return -1;
-    if (memcmp(saved.connect_mark,"GQR",3)) saved.connect=CONNECT_SETUP;
-    if (saved.connect>CONNECT_NOTIFY) return -1;
-    rules=saved;
-    return 0;
-}
+#include "family.h"
 #include "discovery.h"
 static int stopping;
 #include "runtime.h"
 #include "transport.h"
 #include "access.h"
+static int live_slot;
+static int local_network(struct in_addr);
+#include "mdns.h"
+#include "qr_icon.h"
+#include "tv.h"
+#include "tile.h"
 static void state(void) {
+    Profile list[16];
+    int total=profiles(list);
+    char roster[4096]="[";
+    for(int i=0;i<total;i++) {
+        int uid=list[i].id;
+        if(uid==ADULT) continue;
+        size_t at=strlen(roster);
+        snprintf(roster+at,sizeof roster-at,"%s[%d,%d,%s]",at>1?",":"",child_slot(uid),uid,list[i].name);
+    }
+    strcat(roster,"]");
+    int available=suspend_app!=NULL && mapped();
+    int other=role==1 && live_slot!=slot;
+    const char *active=profile_names[role];
+    if(other) {
+        active="null";
+        for(int i=0;i<total;i++) if(list[i].id==family[live_slot].child) active=list[i].name;
+    }
     static char json[73728];
     const int *d=rules.days;
     int size=snprintf(json,sizeof json,
-        "{\"version\":\"2.0.1\",\"connect\":%u,\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
-        "\"activeName\":%s,\"childName\":%s,\"adultName\":%s,\"avatars\":{\"child\":\"/avatar/child\",\"adult\":\"/avatar/adult\"},\"today\":%d,\"days\":[%d,%d,%d,%d,%d,%d,%d],"
+        "{\"tile\":\"%s\",\"tileCode\":\"%08X\",\"discovery\":%d,\"children\":%s,\"slot\":%d,\"version\":\"2.1.0\",\"connect\":%u,\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
+        "\"activeName\":%s,\"childName\":%s,\"adultName\":%s,\"avatars\":{\"child\":\"/avatar/child/%d\",\"adult\":\"/avatar/adult\"},\"today\":%d,\"days\":[%d,%d,%d,%d,%d,%d,%d],"
         "\"profile\":\"%s\",\"focus\":\"%s\",\"gameIndex\":%d,\"game\":%s,\"device\":\"" DEVICE "\","
         "\"used\":%lld,\"weekend\":%s,\"wd\":%d,\"we\":%d,\"allow\":\"%s\",\"rev\":%u,\"zone\":%d,\"full\":%d,\"names\":[",
-        (unsigned)rules.connect,(long long)(counted_ms()/1000),grant_room(),rules.bonus,daily_limit(),enforce,suspend_app!=NULL && mapped(),suspend_error,notice_result,notice_route,
-        profile_names[role],profile_names[1],profile_names[2],today,
+        tile_status,tile_result,mdns_fd>=0 && phase>=4,roster,slot,(unsigned)rules.connect,(long long)(counted_ms()/1000),grant_room(),rules.bonus,daily_limit(),rules.enabled && available,available,errors[slot],notice_result,notice_route,
+        active,profile_names[1],profile_names[2],slot,today,
         d[0],d[1],d[2],d[3],d[4],d[5],d[6],
-        roles[role],states[focus],game,game>=0?names[game]:"null",(long long)rules.used_ms/1000,
+        other?"Other child":roles[role],states[focus],game,game>=0?names[game]:"null",(long long)rules.used_ms/1000,
         weekend?"true":"false",rules.wd,rules.we,rules.allow,rules.revision,rules.zone,full);
     if (size<=0 || (size_t)size>=sizeof json-66000) return reply(503,"State error");
     for (int i=0;i<rules.count;i++) {
@@ -158,7 +163,7 @@ static void send_image(const char *path) {
     else reply(404,"Missing");
     free(image);
 }
-static void dashboard(char *buf) {
+static void scoped_dashboard(char *buf) {
     if (route(buf,"GET /")) return respond(200,"text/html; charset=utf-8",page,sizeof page-1);
     if (fault) return reply(503,"Review storage or clock");
     if (route(buf,"GET /status")) return reply(200,!CHILD?"0":authorized(buf)?"2":"1");
@@ -166,6 +171,11 @@ static void dashboard(char *buf) {
         if (!CHILD || !authorized(buf)) return reply(403,"Locked");
         char path[160];
         int child=route(buf,"GET /avatar/child");
+        int index,end_at=0;
+        if(sscanf(buf,"GET /avatar/child/%2d HTTP/1.1%n",&index,&end_at)==1 && end_at &&
+           !strncmp(buf+end_at,"\r\n",2) && index>=0 && index<children) {
+            slot=index; child=1;
+        }
         if (child || route(buf,"GET /avatar/adult")) {
             if (!mapped()) return reply(404,"Missing");
             snprintf(path,sizeof path,PROFILE_CACHE "/0x%08X/avatar.png",(unsigned)(child?CHILD:ADULT));
@@ -197,13 +207,55 @@ static void dashboard(char *buf) {
         return reply(200,"{\"stopping\":true}");
     }
     if (route(buf,"GET /state")) return state();
+    unsigned revision=0; int uid=0,finish=0;
+    if(sscanf(buf,"POST /remove/%9u/%10d HTTP/1.1%n",&revision,&uid,&finish)==2 &&
+       finish && !strncmp(buf+finish,"\r\n",2)) {
+        if(now_ms(CLOCK_MONOTONIC)<blocked) return reply(429,"Wait");
+        const char *pin=request_pin(buf);
+        if(!pin || !correct_pin(pin)) return denied();
+        failures=0;
+        if(children<2 || uid!=CHILD || revision!=rules.revision) return reply(409,"Check profiles");
+        if(role!=2 || current_user()!=ADULT) return reply(409,"Parent required");
+        if(fault || save_roster(rules,slot)) return reply(503,"Save failed");
+        // Compact transient state only after the new roster is durable.
+        size_t tail=children-slot;
+        memmove(errors+slot,errors+slot+1,tail*sizeof *errors);
+        memmove(warnings+slot,warnings+slot+1,tail*sizeof *warnings);
+        errors[children]=0;
+        memset(&warnings[children],0,sizeof *warnings);
+        memset(&family[children],0,sizeof *family);
+        if(live_slot==slot) live_slot=0;
+        else if(live_slot>slot) live_slot--;
+        slot=live_slot;
+        lock_session();
+        return reply(200,"{\"removed\":true}");
+    }
+    if(sscanf(buf,"POST /add/%9u/%10d HTTP/1.1%n",&revision,&uid,&finish)==2 &&
+       finish && !strncmp(buf+finish,"\r\n",2)) {
+        Profile list[16];
+        int total=profiles(list),found=0;
+        for(int i=0;i<total;i++) found+=list[i].id==uid;
+        if(revision!=rules.revision || uid<=0 || uid==ADULT || child_slot(uid)>=0 ||
+           found!=1 || children>=MAX_CHILDREN) return reply(409,"Check profiles");
+        Rules added=rules;
+        added.child=uid;
+        added.wd=added.we=-1;
+        for(int i=0;i<7;i++) added.days[i]=-2;
+        added.enabled=added.bonus=added.overrun_ms=0;
+        added.used_ms=0;
+        memset(added.allow,'0',added.count);
+        added.revision++;
+        family[children]=added;
+        slot=children++;
+        if(persist(added)) { children--; fault=1; disarm(); return reply(503,"Save failed"); }
+        return state();
+    }
     if (route(buf,"POST /scan")) {
         scan();
         if (persist(rules)) { fault=1; disarm(); return reply(503,"Save failed"); }
         return state();
     }
     int adding=0,end=0;
-    unsigned revision=0;
     if (sscanf(buf,"POST /bonus/%9u/%4d HTTP/1.1%n",&revision,&adding,&end)==2 &&
         end && !strncmp(buf+end,"\r\n",2)) {
         if (revision!=rules.revision) return reply(409,"Stale");
@@ -221,7 +273,7 @@ static void dashboard(char *buf) {
             fault=1; disarm();
             return reply(503,"Save failed");
         }
-        if (role==1) {
+        if (role==1 && live_slot==slot) {
             char text[80];
             snprintf(text,sizeof text,"Extra time today: +%d min.",adding);
             notify(text,-1,1);
@@ -251,17 +303,36 @@ static void dashboard(char *buf) {
         if (scheduled(&next)!=scheduled(&rules)) next.bonus=next.overrun_ms=0;
         if (!valid(&next)) return reply(400,"Invalid");
         if (persist(next)) { fault=1; disarm(); return reply(503,"Save failed"); }
-        enforce=next.enabled;
+        if(slot==live_slot) enforce=next.enabled;
         suspend_error=0;
     }
     state();
+}
+// A request may inspect another child, but never changes the monitor target.
+// Only allow explicitly scoped state, rules, bonus and enrollment operations.
+static void dashboard(char *buf) {
+    live_slot=slot;
+    slot=0;
+    char *path=strchr(buf,' ');
+    if(path && !strncmp(path," /child/",8)) {
+        char *tail=path+8;
+        size_t digits=strspn(tail,"0123456789");
+        if(!digits || digits>2 || atoi(tail)>=children ||
+           (strncmp(tail+digits,"/state ",7) &&
+            strncmp(tail+digits,"/rules/",7) && strncmp(tail+digits,"/bonus/",7) &&
+            strncmp(tail+digits,"/add/",5) && strncmp(tail+digits,"/remove/",8) && strncmp(tail+digits,"/scan ",6))) {
+            slot=live_slot; return reply(400,"Invalid child");
+        }
+        slot=atoi(tail);
+        memmove(path+1,tail+digits,strlen(tail+digits)+1);
+    } else if (route(buf,"POST /stop")) slot=live_slot;
+    scoped_dashboard(buf);
+    if(!stopping) slot=live_slot;
 }
 static int local_network(struct in_addr a) {
     unsigned ip=ntohl(a.s_addr);
     return ip>>24==10 || ip>>20==0xac1 || ip>>16==0xc0a8 || ip>>24==127;
 }
-#include "qr_icon.h"
-#include "tv.h"
 #include "connect.h"
 static void serve(int fd,struct in_addr peer) {
     struct sockaddr_in addr;
@@ -290,7 +361,7 @@ static void serve(int fd,struct in_addr peer) {
         char *end=strstr(buf,"\r\n\r\n");
         if (!end) continue;
         end[2]=0;
-        if (strcasestr(buf,host)) dashboard(buf);
+        if (strcasestr(buf,host) || strcasestr(buf,"\r\nHost: guardian.local:8765\r\n")) dashboard(buf);
         else reply(400,"Host");
         break;
     }
@@ -308,7 +379,7 @@ static void stage(const char *name, int err) {
     int fd=open(FILEPATH ".startup",O_WRONLY|O_NOFOLLOW|O_CREAT|O_TRUNC,0600);
     if (fd<0) return;
     char line[96];
-    int len=snprintf(line,sizeof line,"Guardian v2.0.1 %s %d%s%s\n",name,err,
+    int len=snprintf(line,sizeof line,"Guardian v2.1.0 %s %d%s%s\n",name,err,
         fingerprint[0]?" SHA-256 prefix ":"",fingerprint);
     if (len>0 && (size_t)len<sizeof line) (void)write(fd,line,len);
     close(fd);
@@ -327,6 +398,7 @@ static void select_address(void) {
 #else
     struct ifaddrs *list=NULL;
     if (!getifaddrs(&list)) {
+        dashboard_ip.s_addr=0;
         for (struct ifaddrs *p=list;p;p=p->ifa_next) {
             if (!p->ifa_addr || p->ifa_addr->sa_family!=AF_INET) continue;
             struct in_addr addr=((struct sockaddr_in *)p->ifa_addr)->sin_addr;
@@ -347,9 +419,9 @@ static int debug_connect(const char *body) {
 #endif
 
 // Autoload may occur before a user signs in. Wait for a local display.
+static int announced;
 static void announce(void) {
-    static int done;
-    if (done) return;
+    if (announced) return;
     if (!dashboard_ip.s_addr) return;
     char url[48];
     snprintf(url,sizeof url,"https://%s:8765/",host);
@@ -371,7 +443,7 @@ static void announce(void) {
     if (notice_result && current_user()!=target) return;
     if (qr_ready) open_tv(target,url);
 #endif
-    done=1;
+    announced=1;
 }
 int main(void) {
     stage("entered",0);
@@ -412,27 +484,41 @@ int main(void) {
 #endif
     if (!fault) scan();
     stage("waiting-for-network",0);
-    int64_t next=0;
+    int64_t next=0,network_check=0;
     for (;;) {
         if (now_ms(CLOCK_MONOTONIC)>=next) {
             tick();
             // Autoload can beat DHCP. Keep accounting while waiting for a
             // real address to use in the certificate, notification and QR.
-            if (!dashboard_ip.s_addr) {
+            if (!dashboard_ip.s_addr || now_ms(CLOCK_MONOTONIC)>=network_check) {
+                struct in_addr prior=dashboard_ip;
                 select_address();
-                if (dashboard_ip.s_addr) {
+                network_check=now_ms(CLOCK_MONOTONIC)+15000;
+                if(prior.s_addr && prior.s_addr!=dashboard_ip.s_addr) {
+                    mdns_close();
+                    tls_close();
+                    lock_session();
+                    tv_until=tv_ready=0;
+                    announced=0;
+                    stage("network-changed",0);
+                }
+                if (dashboard_ip.s_addr && dashboard_ip.s_addr!=prior.s_addr) {
                     if (tls_init()) return fail("tls");
+                    mdns_start();
                     stage(fault ? "review" : "ready",0);
                 }
             }
-            announce();
+            tile_check();
+            if(!announced) announce();
             next=now_ms(CLOCK_MONOTONIC)+850;
         }
-        struct pollfd wait = { .fd=server, .events=POLLIN };
-        int ready=poll(&wait,1,900);
+        struct pollfd wait[2]={{.fd=server,.events=POLLIN},{.fd=mdns_fd,.events=POLLIN}};
+        int ready=poll(wait,mdns_fd<0?1:2,mdns_fd>=0 && phase<5?50:850);
         if (ready<0 && errno!=EINTR) return fail("poll");
-        if (ready<=0) continue;
-        if (!(wait.revents & POLLIN)) { stage("poll-events",wait.revents); return 4; }
+        if(wait[1].revents & (POLLERR|POLLHUP|POLLNVAL)) mdns_close();
+        mdns_step(wait[1].revents & POLLIN);
+        if (ready<=0 || !wait[0].revents) continue;
+        if (!(wait[0].revents & POLLIN)) { stage("poll-events",wait[0].revents); return 4; }
         struct sockaddr_in peer={0};
         socklen_t size=sizeof peer;
         int fd;
@@ -459,8 +545,13 @@ int main(void) {
         close(fd);
         if (stopping) break;
     }
+    if(mdns_fd>=0 && phase>=4) mdns_send(0,0);
+    mdns_close();
     close(server);
+    // Do not signal a clean shutdown while registration is still active.
+    if(tile_running && pthread_join(tile_thread,NULL)) return fail("tile-join");
     stage("stopped",0);
+    tls_close();
 #ifndef __APPLE__
     sceUserServiceTerminate();
 #endif

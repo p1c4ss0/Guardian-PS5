@@ -84,7 +84,14 @@ static int64_t now_ms(clockid_t clock) {
     if (clock_gettime(clock,&ts)) return -1;
     return (int64_t)ts.tv_sec*1000+ts.tv_nsec/1000000;
 }
-static int enforce, notice_result=-1, suspend_error;
+static int enforce, notice_result=-1;
+#ifdef GUARDIAN_V2
+static int errors[MAX_CHILDREN];
+#define suspend_error errors[slot]
+static Alerts warnings[MAX_CHILDREN];
+#else
+static int suspend_error;
+#endif
 typedef int (*suspend_fn)(unsigned, int);
 static suspend_fn suspend_app;
 #ifdef GUARDIAN_EXPERIMENTAL_SUSPENSION
@@ -140,7 +147,11 @@ static void notify(const char *text, int title, int child_only) {
 }
 
 static void check_rules(unsigned current) {
+#ifdef GUARDIAN_V2
+#define alerts warnings[slot]
+#else
     static Alerts alerts;
+#endif
     int limit=daily_limit();
     int64_t used=counted_ms();
     Alerts *active=&alerts;
@@ -161,6 +172,10 @@ static void check_rules(unsigned current) {
         current,role==2 || focus==3 || (role==1 && focus==2),game>=0 && approved(game),armed);
     static int last_role, pending_role;
     static unsigned launched, previous_app;
+#ifdef GUARDIAN_V2
+    static int prior=-1;
+    if(prior!=slot) { last_role=pending_role=launched=previous_app=0; prior=slot; }
+#endif
     int welcome=role==1 && pending_role==1 && last_role!=1;
     if (role && role==pending_role) last_role=role;
     pending_role=role;
@@ -209,6 +224,18 @@ static void tick(void) {
     static unsigned active;
 #ifdef GUARDIAN_V2
     if (!rules.child || fault) { disarm(); return; }
+    int owner=current_user();
+#ifdef __APPLE__
+    owner=access("second",F_OK)?22:33;
+#endif
+    int index=child_slot(owner);
+    if(index<0) index=slot;
+    if(index!=slot) {
+        warnings[slot].previous=warnings[slot].session=0;
+        // Keep the clock continuity check across a change of child.
+        active=saved=0;
+        slot=index;
+    }
     if (!mapped()) {
         disarm(); role=focus=app=0; game=-1;
         if (active && !stopping && persist(rules)) fault=1;
@@ -229,7 +256,17 @@ static void tick(void) {
     if (now<0 || wall<1600000000000LL || day<rules.day ||
         (previous && (dt<=0 || llabs(wall-last_wall-dt)>1000))) fault=1;
     if (fault) { disarm(); return; }
+#ifdef GUARDIAN_V2
+    int selected=slot;
+    for(slot=0;slot<children;slot++) {
+        if(day<rules.day) { fault=1; break; }
+        if(day!=rules.day) { new_day(day); saved=0; }
+    }
+    slot=selected;
+    if(fault) { disarm(); return; }
+#else
     if (day!=rules.day) { new_day(day); saved=0; }
+#endif
     unsigned current = role==1 && focus==1 ? app : 0;
     if (current && current==active && dt<=5000)
         rules.used_ms += dt < wall%86400000 ? dt : wall%86400000;

@@ -2,21 +2,22 @@
 
 Set a daily playtime limit, choose which games your child can play and give extra time from your phone. Guardian runs on your PS5. You use your phone’s browser to control it.
 
-**[Download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.0.1/Guardian.elf)** · [First time? Start here](#first-time-setup) · [Already using Guardian? Update it](#update-guardian)
+**[Download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/Guardian.elf)** · [First time? Start here](#first-time-setup) · [Already using Guardian? Update it](#update-guardian)
 
-## What's new in v2.0.1
+## What's new in v2.1.0
 
-- **Scan the TV to connect.** A large QR code opens the dashboard on your phone. Choose when it appears. The green shield is back in the startup notification.
-- **Fewer connection problems.** Guardian redirects an HTTP visit on port 8765 to HTTPS and keeps listening if a browser disconnects early.
-- **Stop Guardian from your phone.** Confirm with your parent PIN to save playtime and exit before updating. Monitoring and restrictions pause until you start Guardian again.
+- **Separate controls for each child.** Switch profiles on your phone to set limits, approve games and grant extra time independently.
+- **Guardian Connect in Media.** After pairing, Guardian installs a shortcut in the background. Open it on the parent profile to see the large QR code again.
+- **An easier address.** Try `https://guardian.local:8765/` on the same home network. The TV address still works if local discovery is unavailable.
+- **A reusable HTTPS certificate.** Guardian keeps its certificate across launches on the same IP address. Browsers can still show a warning.
 
-[Release notes, ZIP and checksums](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.0.1) · [See the dashboard](#dashboard-preview)
+[Release notes, ZIP and checksums](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.1.0) · [See the dashboard](#dashboard-preview)
 
 ## First-time setup
 
 **Can your PS5 already run homebrew programs?** Guardian requires a console set up to run files ending in `.elf`. A standard, unmodified PS5 cannot run Guardian. Tested on firmware **14.42**. Other versions are unverified.
 
-**On the PS5** — Make sure you and your child have separate profiles. Close any games, select **your own adult profile** and stay on Home. Guardian manages one child. Other profiles remain unrestricted.
+**On the PS5** — Make sure you and your child have separate profiles. Close any games, select **your own adult profile** and stay on Home. Pair one child first. You can add more later. Profiles you do not add remain unrestricted.
 
 **On your phone** — Connect to your home Wi-Fi. The PS5 can use Wi-Fi or a network cable on the same router. Keep your phone nearby and the TV in view. Pair privately so only you see the setup code.
 
@@ -46,12 +47,12 @@ Pick the row that matches what you already use. You only need **one** method.
 
 #### Install with PS5Upload
 
-1. On your computer, [download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.0.1/Guardian.elf). Look in **Downloads**. You can send this file as it is. No ZIP or terminal needed.
+1. On your computer, [download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/Guardian.elf). Look in **Downloads**. You can send this file as it is. No ZIP or terminal needed.
 2. Open **PS5Upload** and select your PS5. If it isn’t listed, go to **Connection → Add a PS5 → Scan** and select your console.
 3. If you think Guardian may already be running, check **All processes and ports** for `Guardian.elf`. If you see it, skip to step 2 below.
 4. Open **Payloads → Send payload**, choose the downloaded **Guardian.elf** file and send it **once**.
 
-**Look at your TV.** You should see a green shield notification and, on first setup, a large QR code. Guardian runs in the background. There is no new game or Media icon to open.
+**Look at your TV.** You should see a green shield notification and, on first setup, a large QR code. Guardian runs in the background. After pairing, look under **Media → Guardian Connect** to reopen the guide.
 
 ## Connect your phone
 
@@ -65,7 +66,7 @@ Open your phone’s **Camera**, point it at the TV and tap the link that appears
 
 ### 3. Check the browser warning
 
-Guardian creates its own security certificate each time it starts. Your browser may say **Your connection is not private**. Before you enter a code or PIN, make sure you’re talking to your PS5.
+Guardian saves a self-signed certificate. Verify it on first use, after an IP change and whenever the certificate changes. Your browser may say **Your connection is not private**. Before you enter a code or PIN, make sure you’re talking to your PS5.
 
 1. On the TV, find **SHA-256** in the Guardian guide. Keep those first 16 letters and numbers in view.
 2. In the browser, open the certificate details and find **SHA-256 fingerprint**. Compare its first 16 characters with the TV. Ignore spaces and colons.
@@ -105,9 +106,15 @@ Check that **Parent** shows your name. Tap **Child** and select your child’s p
 
 **Finished for today?** Tap **Lock dashboard** to keep Guardian running. **Stop Guardian** switches protection off until the next launch. To start Guardian automatically next time, see [automatic startup](#optional-automatic-startup).
 
+### 6. Add another child
+
+On the dashboard, go to **Other local profiles**, select the next child and tap **Add child**. Check the name before confirming. Select a child under **Manage playtime for** and repeat step 5. Each new child starts with unlimited time, no approved games and suspension off. The PIN, time zone and Guardian Connect preference are shared.
+
+To remove a child, switch the PS5 to the parent profile. Select the child in the dashboard, tap **Remove child**, check the name and confirm with your PIN. This erases that child’s Guardian settings and tracked time. Their PS5 profile and game saves stay intact. At least one child must remain.
+
 ## Dashboard preview
 
-These screenshots show the dashboard with fictional profiles, games and playtime. Sky has used 28 minutes and 36 seconds of a 45-minute allowance. The parent can grant extra time without changing the weekly schedule.
+These earlier screenshots show the dashboard with fictional profiles, games and playtime. Sky has used 28 minutes and 36 seconds of a 45-minute allowance. The parent can grant extra time without changing the weekly schedule.
 
 | [Desktop dashboard](screenshots/dashboard.png) | [Mobile playtime view](screenshots/mobile.png) |
 | --- | --- |
@@ -131,19 +138,23 @@ Use **Lock dashboard** when finished. Only one browser session can be active. Se
 
 ## Guardian Connect and Stop Guardian
 
-Under **Guardian Connect** choose **First setup only** (default), **Every startup** or **Notifications only**, then save. The setting takes effect on the next launch. For the automatic guide, start at Home with games closed and the parent signed in. The shield notification still shows the address. There is no permanent Media tile in this version.
+Under **Guardian Connect** choose **First setup only** (default), **Every startup** or **Notifications only**, then save. The setting takes effect on the next launch. For the automatic guide, start at Home with games closed and the parent signed in. The shield notification still shows the address. The Media shortcut opens the guide only while Guardian is running. It cannot start Guardian.
+
+If single-title installation is unavailable, Guardian may request a console-wide registration scan. It checks for other staged apps first and skips the scan if the inventory is uncertain. Avoid installing other apps at the same time. If the shortcut is missing, check **Guardian Connect → Media shortcut** and use the numeric address in Notifications.
 
 **Lock dashboard** signs out the browser and keeps protection running. **Stop Guardian** saves recorded time and turns off tracking, warnings and restrictions until the next launch. Save edits first, choose **Stop Guardian**, enter the parent PIN and confirm. Wait for Guardian.elf to disappear from PS5Upload before starting another copy. If saving fails, Guardian refuses to exit.
 
 ## Update Guardian
 
-1. Save progress and close games. Keep `/data/guardian-v2.bin` in place. Version 2.0.1 reads existing 2.0 settings. Version 1 settings do not migrate automatically.
-2. If **Stop Guardian** is available, use it as described above. For 2.0.0, disable Guardian autoload and start a fresh console session with your normal loader. Confirm no Guardian process is running.
-3. Update the saved Guardian entry or send the new ELF once using one installation method above. Avoid duplicate autoload entries. Verify the new fingerprint, unlock with your existing PIN and check your rules.
+1. Save game progress. If your dashboard has **Stop Guardian**, use it and wait for Guardian.elf to exit. On 2.0.0, disable Guardian autoload and start a fresh console session with your usual loader.
+2. **Back up** `/data/guardian-v2.bin` privately before upgrading. Leave the original in place. Your 2.0.x PIN, settings and playtime carry over. Version 1 settings do not migrate automatically.
+3. Update the existing Guardian entry in PLDMGR or send the new ELF once. Avoid duplicate autoload entries. Verify the fingerprint, unlock with your existing PIN and check the rules before enabling autoload.
+
+**Before adding a second child**, keep that backup. Version 2.0.x cannot read a multi-child file. To roll back, stop Guardian and restore the original backup privately. Changes made since that backup will be lost.
 
 ## Optional automatic startup
 
-After pairing, use the installed PLDMGR entry (or store the ELF if you installed manually) and add it **once** at the end of the existing autoload list. Preserve other entries and delays. After restarting and starting your usual loader, look for one Guardian process and a fresh shield notification. Verify the new fingerprint and unlock with the same PIN. Confirm your controls before letting the child play.
+After pairing, use the installed PLDMGR entry (or store the ELF if you installed manually) and add it **once** at the end of the existing autoload list. Preserve other entries and delays. After restarting and starting your usual loader, look for one Guardian process and a fresh shield notification. Verify the fingerprint and unlock with the same PIN. Confirm your controls before letting the child play.
 
 To disable automatic startup, remove only Guardian from autoload. For an upgrade, disable the old entry, start a fresh session, verify Guardian is absent and follow the installation steps. Re-enable autoload only after checking the new version.
 
@@ -154,30 +165,21 @@ To disable automatic startup, remove only Guardian from autoload. For an upgrade
 | Empty response or no page | Type the full HTTPS address and port 8765. Check the console IP, same network and one running Guardian process. Guest Wi-Fi can isolate devices. |
 | No QR on the TV | Check the shield notification. Already paired families skip the guide by default. Select **Every startup** for the next launch. |
 | New game missing | Select **Refresh games**, approve the game if appropriate and save. |
-| Dashboard closed after stopping | Launch Guardian again, verify the new certificate and reload the page. |
+| Dashboard closed after stopping | Launch Guardian again, verify the certificate and reload the page. |
 
 ## Limits
 
-Guardian is independent homebrew, unaffiliated with Sony. Testing used PS5Upload and PLDMGR 0.6.6. The direct download was verified. First-time installation through the custom catalog still needs hardware testing.
+Guardian is independent homebrew, unaffiliated with Sony. The release candidate was tested on firmware 14.42. The Media shortcut installed during gameplay and opened the QR guide. The stable build changes the version label and was tested on the Mac. A full console restart with this build, autoload, certificate reuse across a console restart and installation from the updated catalog remain unverified.
 
 - Guardian needs to be running. It estimates foreground time, so focused menus and overlays can count. Unrecognised games and titles beyond the 256-entry catalogue are outside enforcement. Missing metadata may leave an ID or placeholder visible.
 - The allowance resets at midnight using the fixed UTC offset captured at setup. Daylight saving changes do not adjust this automatically.
 - If the dashboard is unavailable, check that the console and browser share a trusted network, the IP is current, one Guardian process is running and the startup record says `ready 0`. Avoid repeated launches. A storage error can disable enforcement.
-- Protect `/data/guardian-v2.bin`. It stores the PIN verifier, profile mappings, rules and usage. Anyone with console file or code access can interfere with these controls. Never attach the file or personal screenshots to a public issue.
-
-## Planned for v2.1
-
-- Permanent Guardian Connect Media shortcut
-- Persistent HTTPS certificate and an optional Let's Encrypt setup for domain owners
-- Local discovery via `guardian.local`
-- Separate allowances and approvals for multiple children
-
-These are development goals. They are not included in 2.0.1.
+- Protect `/data/guardian-v2.bin`. It stores the PIN verifier, profile mappings, rules and usage. Anyone with console file or code access can interfere with these controls. Keep `/data/guardian-v2.bin.tls` private too. It contains the HTTPS private key. Never attach either file or personal screenshots to a public issue.
 
 <details>
 <summary>Optional download check for advanced users</summary>
 
-For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.0.1/Guardian-v2.0.1-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.0.1/SHA256SUMS).
+For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/Guardian-v2.1.0-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.1.0/SHA256SUMS).
 
 </details>
 

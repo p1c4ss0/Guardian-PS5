@@ -44,8 +44,12 @@ with ThreadPoolExecutor(5) as pool:
 # Vendored Project Nayuki QR Code generator 1.8.0 (MIT).
 objects.append(compile_unit(src/"qr"/"qrcodegen.c"))
 icon = Path("console/shield.png").read_bytes()
+tile = (src/"tile/param.json").read_bytes()
+meta = json.loads(tile)
+if meta["titleId"]!="GDCN00001" or meta["deeplinkUri"]!="http://127.0.0.1:8765/guide" or meta["applicationCategoryType"]!=65536:
+    sys.exit("Unexpected Guardian Connect shortcut")
 page = Path("console/index.html").read_text().replace("<!-- onboarding -->",(src/"setup.html").read_text())
-(obj/"assets.h").write_text("static const unsigned char shield_png[]={"+",".join(map(str,icon))+"};\nstatic const char page[]="+json.dumps(page,ensure_ascii=False)+";\n")
+(obj/"assets.h").write_text("static const unsigned char tile_json[]={"+",".join(map(str,tile))+"};\nstatic const unsigned char shield_png[]={"+",".join(map(str,icon))+"};\nstatic const char page[]="+json.dumps(page,ensure_ascii=False)+";\n")
 main = str(obj/"main.o")
 subprocess.run(flags+["-I"+str(obj),"-Wall","-Wextra","-Werror","-c",str(src/"main.c"),"-o",main],check=True)
 if host:
@@ -53,5 +57,5 @@ if host:
 else:
     subprocess.run([".build/tools/ziglang/zig","ld.lld","-m","elf_x86_64","-pie","-T",str(sdk/"ldscripts/elf_x86_64.x"),
                     "--gc-sections","--eh-frame-hdr","-z","max-page-size=0x4000","--hash-style=gnu","-L",str(lib),
-                    str(lib/"crt1.o"),main,*objects,"-lc","-lSceUserService","-lSceSystemService","-lkernel_web","-lSceLibcInternal","-lSceNet","-lSceRandom",
+                    str(lib/"crt1.o"),main,*objects,"-lc","-lSceUserService","-lSceSystemService","-lSceAppInstUtil","-lkernel_web","-lSceLibcInternal","-lSceNet","-lSceRandom",
                     "-o",str(out/"Guardian.elf")],check=True)

@@ -11,9 +11,10 @@ static void redirect_browser(int fd, const char *ip, const char *host_header) {
         char *end=strstr(request,"\r\n\r\n");
         if (!end) continue;
         end[2]=0;
+        int alias=strcasestr(request,"\r\nHost: guardian.local:8765\r\n")!=NULL;
         int root=(!strncmp(request,"GET / HTTP/1.1\r\n",16) ||
                   !strncmp(request,"HEAD / HTTP/1.1\r\n",17)) &&
-                  strcasestr(request,host_header);
+                  (alias || strcasestr(request,host_header));
         int len;
         if (tv_request(request,ip)) {
             len=snprintf(response,sizeof response,"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
@@ -30,7 +31,7 @@ static void redirect_browser(int fd, const char *ip, const char *host_header) {
         }
         if (root)
             len=snprintf(response,sizeof response,"HTTP/1.1 302 Found\r\nLocation: https://%s:8765/\r\n"
-                "Cache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",ip);
+                "Cache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",alias?"guardian.local":ip);
         else
             len=snprintf(response,sizeof response,"HTTP/1.1 400 HTTPS Required\r\n"
                 "Cache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");

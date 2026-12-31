@@ -135,6 +135,14 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 <form id="login"><section><h2>Parent access</h2><label class="field"><input id="key" aria-label="Access key" type="password" placeholder="Access key" required autocomplete="current-password"></label><button>Open dashboard</button><p id="error" role="alert"></p></section></form>
 <form id="panel" hidden>
 <section id="live">
+<div id="manage" hidden style="margin-bottom:18px">
+<small id="discoveryNote" style="display:block;margin-bottom:12px"></small>
+<label class="line">Manage playtime for <select id="managed"></select></label>
+<button type="button" id="removeChild" hidden style="color:#ffb39e;background:transparent">Remove child</button>
+<div id="enroll" hidden><label class="line">Other local profiles <select id="candidate"></select></label>
+<button type="button" id="addChild">Add child</button>
+<small>New profiles start with no daily limit, no approved games and suspension off.</small></div>
+</div>
 <div class="top"><div class="timer">
 <div class="line"><div id="ledger"></div><span id="tracking"></span></div>
 <div id="clock" aria-hidden="true"></div><span id="time" role="timer"></span>
@@ -178,6 +186,7 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 </div></div>
 <section id="connectSettings" hidden style="margin-top:18px">
 <h2>Guardian Connect</h2>
+<small id="tileStatus" role="status" style="display:block;margin:8px 0 16px"></small>
 <label for="connectMode">Large QR code on TV</label>
 <select id="connectMode" aria-describedby="connectHelp" style="display:block;width:100%;margin:10px 0;background:#212326;color:var(--ink);border:1px solid var(--edge);border-radius:9px;padding:12px;font:inherit">
 <option value="0">First setup only</option>
@@ -302,7 +311,7 @@ function photoOption(role,name,url){
 function portrait(id,name,url){
  const node=$(id);
  const image=node.querySelector('img');
- const local=beta&&/^\/avatar\/(adult|child)$/.test(url);
+ const local=beta&&/^\/avatar\/(adult|child(?:\/\d+)?)$/.test(url);
  if(local)url=new URL(url,location.href).href;
  if(url&&!missingPhotos.has(url)&&(local||/^data:image\/(jpeg|png);base64,/.test(url))){
    if(image&&image.src===url)return;
@@ -433,7 +442,59 @@ function updateButtons(){
  $('enforce').disabled=!available||trialRunning;
 }
 let trialReady=false;
+let selectedChild=0;
+function roster(s){
+ if(!Array.isArray(s.children))return;
+ const picker=$('managed'),candidate=$('candidate');
+ if(selectedChild!==s.slot){rev=null;$('msg').textContent=''}
+ selectedChild=s.slot;
+ $('manage').hidden=false;
+ $('discoveryNote').textContent=s.discovery?'Local address · https://guardian.local:8765/ · Use the TV QR if your phone cannot find it.':'Use the QR code or numeric address on your TV.';
+
+ const signature=JSON.stringify(s.children);
+ if(picker.dataset.list!==signature){
+   picker.dataset.list=signature;
+   picker.replaceChildren();candidate.replaceChildren();
+   for(const [index,id,name] of s.children){
+     if(index<0)candidate.add(new Option(name,id));
+     else picker.add(new Option(name,index))
+   }
+ }
+ picker.value=String(s.slot);
+ const chosen=s.children.find(([index])=>index===s.slot);
+ $('removeChild').hidden=picker.length<2||!chosen;
+ $('removeChild').dataset.uid=chosen?chosen[1]:'';
+ $('enroll').hidden=!candidate.length;
+}
+$('managed').oninput=$('candidate').oninput=e=>e.stopPropagation();
+$('managed').onchange=e=>{
+ const next=Number(e.target.value);
+ e.target.value=String(selectedChild);
+ if(dirty)return alert('Save changes before switching children.');
+ if(!busy)sync('/state',next)
+};
+$('addChild').onclick=()=>{
+ const candidate=$('candidate');
+ if(dirty)return alert('Save changes before adding a child.');
+ if(!busy&&candidate.value&&confirm('Manage '+candidate.selectedOptions[0].text+' as a child?'))sync('/add/'+rev+'/'+candidate.value)
+};
 function render(s){
+ const tileText={
+   waiting:'Waiting for setup to finish.',
+   installing:'Checking or installing Guardian Connect in the background.',
+   installed:'Installed. Open Guardian Connect in Media.',
+   pending:'Registration sent. Check Media for Guardian Connect.',
+   blocked:'Installation skipped. Another app may be waiting to install. Use the TV QR code.',
+   present:'Shortcut files found. Registration unconfirmed. Check Media.',
+   unavailable:'Installation service unavailable. Use the TV QR code.',
+   conflict:'Existing files left untouched. Use the TV QR code.',
+   storage:'Could not save the shortcut. Use the TV QR code.',
+   init:'Installation service unavailable. Use the TV QR code.',
+   rejected:'The console declined registration. Use the TV QR code.'
+ };
+ $('tileStatus').textContent=s.tile?'Media shortcut · '+(tileText[s.tile]||'Unknown')+
+   (s.tileCode&&s.tileCode!=='00000000'?' ('+s.tileCode+')':''):'';
+ roster(s);
  consoleRules=beta||['1.4','1.5','1.6','1.6.1','1.9','1.9.1'].includes(s.version);
  $('alerts').hidden=!consoleRules;
  enabled=!!s.enforce;available=!!s.available;
@@ -510,11 +571,14 @@ async function loadCovers(){
    if(session===key&&Array.isArray(images)){artwork=images;drawCovers()}
  }catch{ /* The text list still works offline. */ }
 }
-async function sync(path='/state'){
+async function sync(path='/state',target=selectedChild){
  if(!key||busy||(beta&&$('stopDialog').open))return;
  busy=true;
+ const changing=target!==selectedChild||path.startsWith('/add/');
+ if(changing)$('panel').inert=true;
  try{
- const r=await fetch(path,{method:path==='/state'?'GET':'POST',headers:{'X-Guardian':key},cache:'no-store',signal:AbortSignal.timeout(6500)});
+ const scoped=beta&&/^\/(state|rules|bonus|add|scan)\b/.test(path);
+ const r=await fetch(scoped?'/child/'+target+path:path,{method:path==='/state'?'GET':'POST',headers:{'X-Guardian':key},cache:'no-store',signal:AbortSignal.timeout(6500)});
  if(r.status===403&&beta){location.reload();return}
  if(r.status===403){requestedArt=false;artwork=[];drawCovers();clearInterval(frameTimer);rev=null;dirty=false;$('mode').textContent='Parent access';$('stamp').textContent='';sessionStorage.removeItem('guardian');key='';$('login').hidden=false;$('panel').hidden=true;$('error').textContent='Check your access key.';return}
  if(!r.ok)throw Error(r.status===409?'Rules changed. Reload before saving.':'Dashboard unavailable');
@@ -524,7 +588,7 @@ async function sync(path='/state'){
  if(beta&&path==='/scan'){artwork=[];missingPhotos.clear();rev=null}
  render(s);if(!beta&&!requestedArt)loadCovers()
  }catch(e){clearInterval(frameTimer);$('childActive').hidden=$('adultActive').hidden=true;$('tracking').textContent='Offline';$('tracking').classList.remove('on');$('focus').classList.remove('on');$('stamp').textContent='Offline · last reading';$('mode').textContent='Status unknown';$('focus').textContent='Last known';$('msg').textContent=e.message;$('error').textContent=e.message}
- finally{busy=false}
+ finally{busy=false;if(changing)$('panel').inert=false}
 }
 $('bonusChoices').onclick=e=>{
  const b=e.target.closest('button');

@@ -3,7 +3,7 @@
 #entry{max-width:440px;margin:6vh auto}
 #entry small{display:block;margin:10px 0 18px}
 #entry button{width:100%;margin-top:18px}
-#entry select{background:#212326;border:1px solid var(--edge);border-radius:9px;padding:10px;max-width:65%;font:inherit}
+#manage select,#entry select{color:var(--ink);background:#212326;border:1px solid var(--edge);border-radius:9px;padding:10px;max-width:65%;font:inherit}
 #entry input[type=password]{letter-spacing:.16em}
 #entry input::placeholder{letter-spacing:normal}
 #entry details{margin-top:16px;font-size:14px;line-height:1.5}
@@ -67,7 +67,7 @@ async function onboarding(){
    const copy={
      pair:['Set up Guardian','Sign in on the PS5 with your parent profile. Keep the TV in view and check the certificate fingerprint before pairing.','Show code on TV'],
      profiles:['Check your TV','Enter the code shown on the PS5. It expires in five minutes.','Find profiles'],
-     setup:['Choose a child profile','Confirm the parent, choose your child and create a private six-digit PIN. Suspension starts off.','Save and open dashboard'],
+     setup:['Choose the first child','Confirm the parent, choose your child and create a private six-digit PIN. Add more children from the dashboard. Suspension starts off.','Save and open dashboard'],
      login:['Parent access','Enter your six-digit PIN. Only trust a browser you control.','Unlock dashboard']
    }[next];
    [get('heading').textContent,get('help').textContent,get('next').textContent]=copy;
@@ -80,8 +80,19 @@ async function onboarding(){
  }
  get('lock').onclick=async()=>{try{await post('lock');location.reload()}catch{alert('Lock failed. Check the connection.')}};
  const dialog=get('stopDialog'), pin=get('stopPin'), submit=get('confirmStop');
- get('stopGuardian').onclick=()=>{
-   if(dirty)return alert('Save your changes before stopping Guardian.');
+ const stopHelp=get('stopHelp').textContent;
+ let removal='';
+ get('stopGuardian').onclick=()=>confirmAction(false);
+ get('removeChild').onclick=()=>confirmAction(true);
+ function confirmAction(remove){
+   if(dirty)return alert('Save your changes first.');
+   const uid=get('removeChild').dataset.uid;
+   if(remove&&(!uid||get('removeChild').hidden||!rev))return;
+   removal=remove?'/child/'+selectedChild+'/remove/'+rev+'/'+uid:'';
+   const name=get('managed').selectedOptions[0]?.text;
+   get('stopHeading').textContent=remove?'Remove '+name+' from Guardian?':'Stop Guardian?';
+   get('stopHelp').textContent=remove?'Switch to the parent profile on PS5 first. This erases this child’s Guardian rules, extra time and tracked time. Restrictions stop for this child. Their PS5 profile and saves stay intact. Unlock again afterward.':stopHelp;
+   submit.textContent=remove?'Remove child':'Stop Guardian';
    if(busy)return alert('Guardian is updating. Try again in a moment.');
    get('stopError').textContent='';
    dialog.showModal();
@@ -94,22 +105,28 @@ async function onboarding(){
    e.preventDefault();
    if(busy||dirty||submit.disabled)return;
    busy=submit.disabled=get('cancelStop').disabled=true;
-   get('stopError').textContent='Saving playtime…';
+   get('stopError').textContent=removal?'Removing child…':'Saving playtime…';
    try{
-     const attempt=fetch('/stop',{method:'POST',headers:{'X-Guardian':'v2','X-Pin':pin.value},signal:AbortSignal.timeout(10000)});
+     const attempt=fetch(removal||'/stop',{method:'POST',headers:{'X-Guardian':'v2','X-Pin':pin.value},signal:AbortSignal.timeout(10000)});
      pin.value='';
      const r=await attempt;
      if(!r.ok){
-       get('stopError').textContent=r.status===403?'Check your PIN or reload to unlock again.':r.status===429?'Too many attempts. Wait five minutes.':'Guardian could not save. Check storage and the PS5 clock before trying again.';
+       get('stopError').textContent=r.status===409&&removal?'Switch to the parent profile on PS5 and refresh the dashboard.':r.status===403?'Check your PIN or reload to unlock again.':r.status===429?'Too many attempts. Wait five minutes.':'Guardian could not save. Check storage and the PS5 clock before trying again.';
        return
      }
-     if(!(await r.json()).stopping)throw Error();
+     const result=await r.json();
+     if(removal){
+       if(!result.removed)throw Error();
+       location.reload();
+       return
+     }
+     if(!result.stopping)throw Error();
      key='';clearInterval(frameTimer);clearInterval(pollTimer);
      get('panel').hidden=get('actions').hidden=true;
      get('mode').textContent='Stopping';get('stamp').textContent='';
      dialog.close();get('stopped').hidden=false
    }catch{
-     get('stopError').textContent='Stop not confirmed. Check PS5Upload before launching another copy.'
+     get('stopError').textContent=removal?'Removal not confirmed. Reload to check your family.':'Stop not confirmed. Check PS5Upload before launching another copy.'
    }finally{
      busy=submit.disabled=get('cancelStop').disabled=false
    }
