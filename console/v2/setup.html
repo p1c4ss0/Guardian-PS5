@@ -8,6 +8,14 @@
 #entry input::placeholder{letter-spacing:normal}
 #entry details{margin-top:16px;font-size:14px;line-height:1.5}
 #entry summary{cursor:pointer}
+#familyClock{border-block:1px solid var(--edge);margin-top:14px;padding:12px 0;font-size:14px}
+#familyClock summary{cursor:pointer;font-weight:550}
+#savedZone{color:var(--lime);display:block;margin:3px 0 0 17px;font-weight:450}
+#familyClock label,#entry .setupZone{display:block;margin-top:14px}
+#familyClock select,#entry #setupZone{display:block;width:100%;max-width:100%;margin:7px 0;padding:11px;background:#212326;color:var(--ink);border:1px solid var(--edge);border-radius:9px;font:inherit}
+#familyClock small{display:block;margin-top:6px}
+#zonePreview{color:var(--ink)}
+#applyZone{padding:9px 14px;margin-top:12px}
 #problem{color:#ffaf91;margin-top:12px}
 #actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-bottom:16px}
 #actions button{background:#242629;color:var(--ink);padding:8px 14px;font-size:13px}
@@ -29,7 +37,9 @@
 <div id="profiles" hidden>
 <label class="row">Parent<select id="parent" disabled></select></label>
 <label class="row">Child<select id="child"></select></label>
-<small id="offset"></small></div>
+<label class="setupZone" for="setupZone">Family time zone</label>
+<select id="setupZone" aria-describedby="offset"></select>
+<small id="offset">Each child’s allowance resets at midnight in this time zone. We suggest this device’s offset. Adjust it manually for daylight saving.</small></div>
 <label class="field" id="secretField" hidden><input id="secret" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="Six digits"></label>
 <label class="field" id="repeatField" hidden><input id="repeat" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN" autocomplete="new-password"></label>
 <label id="trust" class="row" hidden>Trust this browser for 30 days<input type="checkbox" id="remember"></label>
@@ -50,9 +60,47 @@
 </form></dialog>
 <section id="stopped" hidden role="status"><h2>Guardian is shutting down</h2><p>Your rules and playtime were saved. Monitoring and restrictions will resume according to your saved settings when Guardian starts again.</p><small>Before launching a new build, check that Guardian.elf has disappeared from PS5Upload. Reload this page after restarting Guardian.</small></section>
 <script>
+function zoneLabel(minutes){
+ const n=Math.abs(minutes),pad=x=>String(x).padStart(2,'0');
+ return (minutes===330?'India (IST) · ':'')+'UTC'+(minutes<0?'−':'+')+pad(Math.floor(n/60))+':'+pad(n%60)
+}
+function zoneOptions(select,value){
+ const device=-new Date().getTimezoneOffset();
+ const offsets=new Set([value,device,-570,-210,-150,210,270,330,345,390,525,570,630,765,825]);
+ for(let m=-720;m<=840;m+=60)offsets.add(m);
+ select.replaceChildren();
+ for(const m of [...offsets].sort((a,b)=>a-b)){
+   select.add(new Option(zoneLabel(m)+(m===device?' · This device':''),m))
+ }
+ select.value=String(value)
+}
+function nextReset(utc,minutes){
+ const day=86400000,shift=minutes*60000;
+ const midnight=(Math.floor((utc*1000+shift)/day)+1)*day;
+ const date=new Date(midnight).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
+ const local=new Date(midnight-shift);
+ const here=-local.getTimezoneOffset()===minutes?'':' · '+local.toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})+' on this device';
+ return 'Next reset at midnight on '+date+here
+}
+function renderFamilyClock(s){
+ const select=$('resetZone');
+ if(select.dataset.saved!==String(s.zone)){
+   select.dataset.saved=String(s.zone);
+   zoneOptions(select,s.zone)
+ }
+ $('familyClock').hidden=false;
+ $('savedZone').textContent=zoneLabel(s.zone);
+ $('resetNote').textContent=nextReset(s.utc,s.zone);
+ select.oninput=e=>{e.stopPropagation();preview()};
+ function preview(){
+   const next=Number(select.value);
+   $('zonePreview').textContent=next===s.zone?'':nextReset(s.utc,next);
+   $('applyZone').hidden=next===s.zone
+ }
+ preview()
+}
 async function onboarding(){
  const get=id=>document.getElementById(id);
- const zone=-new Date().getTimezoneOffset();
  get('address').textContent=location.origin+'/';
  let step;
  function show(next){
@@ -88,6 +136,12 @@ async function onboarding(){
    get('stopHeading').textContent=title;get('stopHelp').textContent=description;
    submit.textContent=label;get('stopError').textContent='';dialog.showModal();pin.focus()
  }
+ get('applyZone').onclick=()=>{
+   const select=get('resetZone');
+   secureAction('/timezone/'+select.dataset.saved+'/'+select.value,'Use '+zoneLabel(Number(select.value))+'?',
+     'This changes the schedule for all children. If the day changes, the new day’s limit applies immediately. Playtime and extra minutes carry over until the next midnight. Enter your parent PIN.',
+     'Apply time zone')
+ };
  window.confirmIcon=(path,name,child,hidden)=>secureAction(path,
    hidden?'Show '+name+' for '+child+'?':'Hide '+name+' from '+child+'?',
    'Only this profile’s icon changes. Access and time rules stay the same. Enter your parent PIN. If the tile looks unchanged, switch profiles and return.',
@@ -144,12 +198,20 @@ async function onboarding(){
      pin.value='';
      const r=await attempt;
      if(!r.ok){
+       if(action.startsWith('/timezone/')&&r.status===409){
+         get('stopError').textContent='The day or time zone changed. Cancel and refresh before trying again.';return
+       }
        get('stopError').textContent=action.includes('/icon/')&&r.status===409?'Visibility unavailable or changed. Refresh the dashboard and check the app.':removal&&r.status===503?'Removal stopped. Check icon visibility and storage before retrying.':r.status===409&&!removal?'Wait for the update to finish and refresh before retrying.':r.status===409&&removal?'Switch to the parent profile on PS5 and refresh the dashboard.':r.status===403?'Check your PIN or reload to unlock again.':r.status===429?'Too many attempts. Wait five minutes.':'Guardian could not save. Check storage and the PS5 clock before trying again.';
        return
      }
      const result=await r.json();
      if(action){
        dialog.close();
+       if(action.startsWith('/timezone/')){
+         get('familyClock').open=false;
+         get('msg').textContent='Family time zone saved.';
+         setTimeout(()=>sync(),0);return
+       }
        if(action.includes('/icon/')){
          rev=null;get('msg').textContent='Icon visibility saved.';
          setTimeout(()=>sync(),0);return
@@ -178,7 +240,7 @@ async function onboarding(){
    e.preventDefault();get('next').disabled=true;get('problem').textContent='';
    try{
      if(step==='setup'&&get('secret').value!==get('repeat').value)throw Error('PINs do not match.');
-     const result=await post(step==='setup'?'setup/'+get('parent').value+'/'+get('child').value+'/'+zone:step);
+     const result=await post(step==='setup'?'setup/'+get('parent').value+'/'+get('child').value+'/'+get('setupZone').value:step);
      if(step==='pair')show('profiles');
      else if(step==='profiles'){
        const [names,a]=result;
@@ -186,7 +248,7 @@ async function onboarding(){
        get('child').replaceChildren(new Option('Select profile',''));
        get('child').required=true;
        names.forEach((name,i)=>{if(i!==a)get('child').add(new Option(name,i))});
-       get('offset').textContent='Daily reset at midnight using the current UTC offset ('+zone+' minutes).';
+       zoneOptions(get('setupZone'),-new Date().getTimezoneOffset());
        show('setup')
      }else open()
    }catch(err){get('problem').textContent=err.message}

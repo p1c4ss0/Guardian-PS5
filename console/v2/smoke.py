@@ -1,5 +1,6 @@
 """Run the native Mac fixture from a temporary folder. Never connect to a PS5."""
 import os
+import re
 import base64
 import hashlib
 import http.client
@@ -13,7 +14,7 @@ import tempfile
 import time
 
 demo = Path(".build/v2/demo").resolve()
-expected_version = "2.2.2"
+expected_version = "2.3.0"
 with tempfile.TemporaryDirectory() as folder:
     meta = Path(folder, "appmeta")
     meta.mkdir()
@@ -40,7 +41,14 @@ with tempfile.TemporaryDirectory() as folder:
             conn.request("GET",path,headers={"Host":host})
             res=conn.getresponse()
             data=res.read()
-            assert res.status==expected and not res.getheader("Set-Cookie")
+            assert not res.getheader("Set-Cookie")
+            if path=="/guide" and host=="127.0.0.1:8765" and not show:
+                assert res.status==200 and b"Try again" in data
+                assert res.getheader("Cache-Control")=="no-store"
+                assert not any(x in data for x in (b"MY PLAYTIME",b"/playtime/",b"/guide/status",b"base64",prefix.encode()))
+                conn.close()
+                continue
+            assert res.status==expected
             if expected==200:
                 assert base64.b64encode(icon) in data and b"Connect your phone" in data
                 assert f"<span class='version'>v{expected_version}</span>".encode() in data
@@ -204,6 +212,7 @@ with tempfile.TemporaryDirectory() as folder:
                 sibling=request("child/1/state")
                 assert original["wd"]==0 and original["bonus"]==0 and original["enforce"]
                 assert sibling["wd"]==25 and sibling["bonus"]==15 and not sibling["enforce"]
+                assert original["zone"]==sibling["zone"]==330
                 assert sibling["used"]>=1 and original["used"]==initial
                 print("Independent rules, extra time and accounting survived restart")
                 stored=Path(folder,"test-v2.bin")
@@ -271,7 +280,8 @@ with tempfile.TemporaryDirectory() as folder:
                     added=request(f'child/0/add/{s["rev"]}/33')
                     assert added["slot"]==1 and added["childName"]=="Lake"
                     assert not added["enforce"] and added["used"]==0 and "1" not in added["allow"]
-                    sibling=request(f'child/1/rules/{added["rev"]}/25/25/b{added["allow"]}/0'+"/-2"*7)
+                    permitted="1"+added["allow"][1:]
+                    sibling=request(f'child/1/rules/{added["rev"]}/25/25/b{permitted}/0'+"/-2"*7)
                     sibling=request(f'child/1/bonus/{sibling["rev"]}/15')
                     assert sibling["bonus"]==15
                     adult.unlink()
@@ -280,9 +290,73 @@ with tempfile.TemporaryDirectory() as folder:
                     assert request("child/1/state")["used"]>=1
                     assert request("child/0/state")["profile"]=="Other child"
                     assert request("child/0/state")["used"]==initial
+                    def child_get(path, expected=200, headers=None):
+                        c=http.client.HTTPConnection("127.0.0.1",8765,timeout=5)
+                        c.request("GET",path,headers=headers or {"X-Guardian":"v2"})
+                        r=c.getresponse()
+                        data=r.read()
+                        assert r.status==expected and not r.getheader("Set-Cookie"),(path,r.status)
+                        if expected==200: assert r.getheader("Cache-Control")=="no-store"
+                        c.close()
+                        return data
+                    flag=Path(folder,"tv-child")
+                    flag.touch()
+                    guide=child_get("/guide")
+                    assert b"MY PLAYTIME" in guide and b"/guide/check" not in guide
+                    endpoint=re.search(rb"/playtime/[0-9]{10}",guide)[0].decode()
+                    assert endpoint.encode() in child_get("/guide")
+                    balance=json.loads(child_get(endpoint))
+                    assert set(balance)=={"name","limit","used","counted","running"}
+                    assert balance["name"]=="Lake" and balance["limit"]==40
+                    child_get(endpoint+"/avatar",404)
+                    child_get("/guide/status",400)
+                    child_get(endpoint,400,{"Host":"other.invalid:8765"})
+                    home.touch()
+                    time.sleep(3)
+                    paused=json.loads(child_get(endpoint))
+                    assert not paused["running"] and paused["used"]==paused["counted"]
+                    Path(folder,"second").unlink()
+                    child_get(endpoint,400)
+                    time.sleep(2)
+                    new=re.search(rb"/playtime/[0-9]{10}",child_get("/guide"))[0].decode()
+                    assert new!=endpoint and child_get(new+"/avatar")==icon
+                    assert json.loads(child_get(new))["name"]=="River"
+                    child_get(endpoint,400)
+                    before=[request(f"child/{i}/state") for i in range(2)]
+                    # A parent poll must not invalidate an open child view.
+                    assert json.loads(child_get(new))["name"]=="River"
+                    assert before[0]["zone"]==before[1]["zone"]==-360
+                    edit="timezone/-360/330"
+                    request(edit,status=403)
+                    request(edit,"999999",403)
+                    request("timezone/-360/841","012345",400)
+                    request("timezone/-360/329","012345",400)
+                    request("timezone/-360/330/junk","012345",400)
+                    request("child/0/"+edit,"012345",400)
+                    tmp=Path(folder,"test-v2.bin.tmp")
+                    tmp.mkdir()
+                    request(edit,"012345",503)
+                    tmp.rmdir()
+                    assert request("state")["zone"]==-360
+                    request(edit,"012345")
+                    request(edit,"012345",409)
+                    time.sleep(1.2)
+                    for i,prior in enumerate(before):
+                        after=request(f"child/{i}/state")
+                        assert after["zone"]==330 and after["rev"]==prior["rev"]+1
+                        assert abs(after["utc"]-time.time())<5
+                        for field in ("used","counted","bonus","allow","enforce","days","wd","we"):
+                            assert prior[field]==after[field],field
+                    request(f'child/1/bonus/{before[1]["rev"]}/15',status=409)
+                    assert json.loads(child_get(new))["name"]=="River"
+                    print("Family time zone preserved both ledgers, grants, settings and the TV view")
+                    flag.unlink()
+                    child_get(new,400)
+                    home.unlink()
+                    print("Child TV balance, extra time, avatar, sibling isolation and adult boundaries passed")
                     assert request("stop","012345")=={"stopping":True}
                     assert proc.wait(timeout=5)==0
-                    Path(folder,"second").unlink()
+                    assert proc.stdout.read().count("sec left today.")==1
                 continue
             if not run:
                 assert request("status")==0
@@ -292,6 +366,10 @@ with tempfile.TemporaryDirectory() as folder:
                 request("setup/0/0/330","012345",409)
                 request("setup/0/1/330","012345")
                 s=request("state")
+                assert s["zone"]==330
+                request("timezone/330/-360","012345")
+                s=request("state")
+                assert s["zone"]==-360
                 assert s["tile"] in ("waiting","installing","unavailable")
                 assert s["version"]==expected_version and s["connect"]==0
                 assert s["childName"]=="River" and not s["enforce"] and s["allow"]=="0"*42
@@ -322,7 +400,7 @@ with tempfile.TemporaryDirectory() as folder:
                 request("login","012345")
                 s=settled()
                 assert s["tile"]=="unavailable"
-                assert s["connect"]==1 and s["enforce"]==1 and s["allow"]==allow and s["wd"]==30 and s["zone"]==330
+                assert s["connect"]==1 and s["enforce"]==1 and s["allow"]==allow and s["wd"]==30 and s["zone"]==-360
                 (meta / "CUSA33333").mkdir()
                 s=request("scan")
                 assert s["allow"]==allow+"0"

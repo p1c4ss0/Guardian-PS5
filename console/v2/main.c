@@ -103,8 +103,8 @@ static int live_slot;
 static int local_network(struct in_addr);
 #include "mdns.h"
 #include "qr_icon.h"
-#define GUARDIAN_VERSION "2.2.2"
-#define GUARDIAN_BUILD 20202
+#define GUARDIAN_VERSION "2.3.0"
+#define GUARDIAN_BUILD 20300
 #include "tile.h"
 #include "updates.h"
 #include "tv.h"
@@ -141,12 +141,12 @@ static void state(void) {
         "{\"hiddenIcons\":\"%s\",\"update\":\"%s\",\"autoUpdate\":%d,\"candidate\":%u,\"defaultRule\":%d,\"categories\":\"%s\",\"tile\":\"%s\",\"tileCode\":\"%08X\",\"discovery\":%d,\"children\":%s,\"slot\":%d,\"version\":\"" GUARDIAN_VERSION "\",\"connect\":%u,\"counted\":%lld,\"grantRoom\":%d,\"bonus\":%d,\"limit\":%d,\"enforce\":%d,\"available\":%d,\"failed\":%d,\"notice\":%d,\"noticeRoute\":\"%s\","
         "\"activeName\":%s,\"childName\":%s,\"adultName\":%s,\"avatars\":{\"child\":\"/avatar/child/%d\",\"adult\":\"/avatar/adult\"},\"today\":%d,\"days\":[%d,%d,%d,%d,%d,%d,%d],"
         "\"profile\":\"%s\",\"focus\":\"%s\",\"gameIndex\":%d,\"game\":%s,\"device\":\"" DEVICE "\","
-        "\"used\":%lld,\"weekend\":%s,\"wd\":%d,\"we\":%d,\"allow\":\"%s\",\"rev\":%u,\"zone\":%d,\"full\":%d,\"names\":[",
+        "\"used\":%lld,\"weekend\":%s,\"wd\":%d,\"we\":%d,\"allow\":\"%s\",\"rev\":%u,\"zone\":%d,\"utc\":%lld,\"full\":%d,\"names\":[",
         icon_state(),update_status,update_auto,update_version,default_rule(&rules),categories,tile_status,tile_result,mdns_fd>=0 && phase>=4,roster,slot,(unsigned)rules.connect,(long long)(counted_ms()/1000),grant_room(),rules.bonus,daily_limit(),rules.enabled && available,available,errors[slot],notice_result,notice_route,
         active,profile_names[1],profile_names[2],slot,today,
         d[0],d[1],d[2],d[3],d[4],d[5],d[6],
         other?"Other child":roles[role],states[focus],game,game>=0?names[game]:"null",(long long)rules.used_ms/1000,
-        weekend?"true":"false",rules.wd,rules.we,rules.allow,rules.revision,rules.zone,full);
+        weekend?"true":"false",rules.wd,rules.we,rules.allow,rules.revision,rules.zone,(long long)(now_ms(CLOCK_REALTIME)/1000),full);
     if (size<=0 || (size_t)size>=sizeof json-66000) return reply(503,"State error");
     for (int i=0;i<rules.count;i++) {
         if (i) json[size++]=',';
@@ -156,19 +156,19 @@ static void state(void) {
     strcpy(json+size,"]}");
     reply(200,json);
 }
-// Only serve fixed local image paths after parent authentication. Allocate
+// Callers authorize fixed local paths before reading. Allocate
 // briefly for one image so larger covers do not inflate the resident buffer.
-static void send_image(const char *path) {
+static unsigned char *read_image(const char *path,size_t *length,const char **type) {
     int fd=open(path,O_RDONLY|O_NOFOLLOW);
-    if (fd<0) return reply(404,"Missing");
+    if (fd<0) return NULL;
     struct stat st;
     if (fstat(fd,&st) || !S_ISREG(st.st_mode) || st.st_size<8 || st.st_size>2*1024*1024) {
         close(fd);
-        return reply(404,"Missing");
+        return NULL;
     }
     size_t size=(size_t)st.st_size,n=0;
     unsigned char *image=malloc(size);
-    if (!image) { close(fd); return reply(503,"Unavailable"); }
+    if (!image) { close(fd); return NULL; }
     while (n<size) {
         ssize_t got=read(fd,image+n,size-n);
         if (got<0 && errno==EINTR) continue;
@@ -176,10 +176,35 @@ static void send_image(const char *path) {
         n+=(size_t)got;
     }
     close(fd);
-    if (n==size && !memcmp(image,"\x89PNG\r\n\x1a\n",8)) respond(200,"image/png",image,n);
-    else if (n==size && !memcmp(image,"\xff\xd8\xff",3)) respond(200,"image/jpeg",image,n);
-    else reply(404,"Missing");
+    if (n==size && !memcmp(image,"\x89PNG\r\n\x1a\n",8)) *type="image/png";
+    else if (n==size && !memcmp(image,"\xff\xd8\xff",3)) *type="image/jpeg";
+    else { free(image); return NULL; }
+    *length=n;
+    return image;
+}
+static void send_image(const char *path) {
+    size_t n;
+    const char *type;
+    unsigned char *image=read_image(path,&n,&type);
+    if (!image) return reply(404,"Missing");
+    respond(200,type,image,n);
     free(image);
+}
+// A time zone edit relabels today's ledger. Only a real midnight starts a
+// fresh allowance. A request racing the old midnight must wait for tick().
+static int change_zone(int from,int to,int64_t utc) {
+    if(from!=rules.zone || utc<1600000000000LL) return 409;
+    int64_t old_day=(utc+utc_offset_ms())/86400000;
+    for(int i=0;i<children;i++) if(family[i].day!=old_day) return 409;
+    if(from==to) return 200;
+    Rules next=rules;
+    next.zone=to;
+    next.day=(utc+to*60000)/86400000;
+    next.revision++;
+    if(persist(next)) return 503;
+    today=(rules.day+3)%7;
+    weekend=today>=5;
+    return 200;
 }
 static void scoped_dashboard(char *buf) {
     if (route(buf,"GET /")) return respond(200,"text/html; charset=utf-8",page,sizeof page-1);
@@ -209,6 +234,18 @@ static void scoped_dashboard(char *buf) {
     if (!strcasestr(buf,"\r\nX-Guardian: v2\r\n")) return reply(403,"Forbidden");
     if (!CHILD || route(buf,"POST /login") || route(buf,"POST /lock")) return access_request(buf);
     if (!authorized(buf)) return reply(403,"Locked");
+    if (!strncmp(buf,"POST /timezone/",15)) {
+        int from,to,end=0;
+        if(sscanf(buf,"POST /timezone/%4d/%4d HTTP/1.1%n",&from,&to,&end)!=2 ||
+           !end || strncmp(buf+end,"\r\n",2) || to < -720 || to>840 || to%15)
+            return reply(400,"Invalid time zone");
+        if(now_ms(CLOCK_MONOTONIC)<blocked) return reply(429,"Wait");
+        const char *pin=request_pin(buf);
+        if(!pin || !correct_pin(pin)) return denied();
+        failures=0;
+        int status=change_zone(from,to,now_ms(CLOCK_REALTIME));
+        return reply(status,status==200?"{}":status==409?"Refresh time zone":"Save failed");
+    }
     if(route(buf,"POST /update/check")) {
         if(update_start(0)) return reply(409,"Unavailable");
         return reply(200,"{}");
@@ -581,6 +618,7 @@ int main(void) {
     for (;;) {
         if (now_ms(CLOCK_MONOTONIC)>=next) {
             tick();
+            check_viewer();
             // Autoload can beat DHCP. Keep accounting while waiting for a
             // real address to use in the certificate, notification and QR.
             if (!dashboard_ip.s_addr || now_ms(CLOCK_MONOTONIC)>=network_check) {

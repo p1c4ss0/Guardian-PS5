@@ -3,7 +3,7 @@
 ![Guardian for PS5 · Manage games and playtime from your phone. Sample dashboard showing a child’s remaining allowance.](screenshots/guardian.png)
 
 <p align="center">
-  <strong><a href="https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/Guardian.elf">Download Guardian.elf ↓</a> &nbsp; · &nbsp; <a href="#first-time-setup">First-time setup</a> &nbsp; · &nbsp; <a href="#update-guardian">Update Guardian</a></strong>
+  <strong><a href="https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.0/Guardian.elf">Download Guardian.elf ↓</a> &nbsp; · &nbsp; <a href="#first-time-setup">First-time setup</a> &nbsp; · &nbsp; <a href="#update-guardian">Update Guardian</a></strong>
 </p>
 <p align="center">
   <a href="#dashboard-preview">Dashboard</a> &nbsp; · &nbsp; <a href="#troubleshooting">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/users/p1c4ss0/projects/4">Roadmap</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml">Request a feature</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=bug.yml">Report a bug</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=help.yml">Get help</a>
@@ -14,13 +14,19 @@ Give each child their own daily allowance and approved games. When they need a f
 > [!IMPORTANT]
 > **Requires a homebrew-enabled PS5 that can run `.elf` files.** Tested on firmware **14.42**. Other firmware versions are unverified. [Compatibility and limits](#limits)
 
-## What's new in v2.2.2
+## What's new in v2.3.0
 
-**Guardian can now restart itself after a signed automatic update, even during a game.** It saves playtime and checks that the new copy can load the family settings and take over the dashboard. If startup fails before the handoff finishes, Guardian tries to restore the previous copy.
+**Children can check their own time on the TV.** On a managed child’s profile, open **Media → Guardian Connect**. The clock shows time left, time played and the daily allowance, including extra minutes. When the day is unlimited, it shows time played. Press **Circle** to leave.
 
-**Using 2.2.0 or 2.2.1?** [Follow these four steps](#signed-updates) to start 2.2.2 once. Automatic relaunch works on future updates after 2.2.2 is running.
+[![My Playtime on a sample child profile with 27 minutes and 35 seconds remaining](screenshots/playtime.png)](screenshots/playtime.png)
 
-### Also available in 2.2
+- **Choose when the day resets.** Parents can [set the family time zone](#set-the-family-time-zone) during setup or change it later. The upgrade keeps your current setting.
+- **See time left after play.** When a child leaves a timed game for the PS5 Home screen, Guardian can send a remaining-time reminder. Unlimited days and expired balances skip this reminder.
+- **Keep both screens open.** The child’s clock stays available while a parent checks the dashboard on a phone.
+
+**Already using Guardian?** [Update from 2.2.x](#signed-updates) or [install manually](#update-guardian). The clock lives in Guardian Connect. Sony’s profile selection screen stays unchanged.
+
+### Parent controls
 
 | Feature | How it works |
 | --- | --- |
@@ -30,11 +36,11 @@ Give each child their own daily allowance and approved games. When they need a f
 | **Trusted devices** | Remember a private browser for 30 days and sign other devices out. |
 | **Signed updates** | Check for future releases in Guardian Connect or the dashboard. Automatic updates are optional. |
 
-[Release notes, ZIP and checksums →](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.2.2)
+[Release notes, ZIP and checksums →](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.0)
 
 ## Dashboard preview
 
-Sky has **16 min 24 sec left** today. The parent can add 15 minutes with one tap. These sample screens from an earlier build use fictional profiles and games. Select either image to see it at full size.
+These earlier dashboard examples show a fictional child with **16 min 24 sec left**. A parent can add 15 minutes with one tap. Select either image to see it at full size.
 
 | [Desktop dashboard](screenshots/dashboard.png) | [Phone dashboard](screenshots/mobile.png) |
 | :---: | :---: |
@@ -65,19 +71,19 @@ Pick the row that matches what you already use. You only need **one** method.
    https://raw.githubusercontent.com/p1c4ss0/Guardian-PS5/main/payloads.json
    ```
 
-3. Open **Get Payloads**, choose **Guardian for PS5**, then download **Guardian v2.2.2**. If the old name appears, refresh the source. The PS5 needs internet access for this download.
+3. Open **Get Payloads**, choose **Guardian for PS5**, then download **Guardian v2.3.0**. If the old name appears, refresh the source. The PS5 needs internet access for this download.
 4. Return to your downloaded payloads. Select **Guardian** and launch it once. Leave automatic startup off for now.
 
 **Look at your TV.** When you see the green shield or a large QR code, [skip to step 2](#connect-your-phone). You’re done with PLDMGR for now.
 
 #### Install with PS5Upload
 
-1. On your computer, [download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/Guardian.elf). Look in **Downloads**. You can send this file as it is. No ZIP or terminal needed.
+1. On your computer, [download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.0/Guardian.elf). Look in **Downloads**. You can send this file as it is. No ZIP or terminal needed.
 2. Open **PS5Upload** and select your PS5. If it isn’t listed, go to **Connection → Add a PS5 → Scan** and select your console.
 3. If you think Guardian may already be running, check **All processes and ports** for `Guardian.elf`. If you see it, skip to step 2 below.
 4. Open **Payloads → Send payload**, choose the downloaded **Guardian.elf** file and send it **once**.
 
-**Look at your TV.** You should see a green shield notification and, on first setup, a large QR code. Guardian runs in the background. After pairing, look under **Media → Guardian Connect** to reopen the guide.
+**Look at your TV.** You should see a green shield notification and, on first setup, a large QR code. Guardian runs in the background. After pairing, open **Media → Guardian Connect** on the parent profile to reopen the guide.
 
 ## Connect your phone
 
@@ -116,9 +122,9 @@ Enter that TV code on your phone within five minutes. Tap **Find profiles**.
 
 <img src="screenshots/code.png" width="390" alt="Check your TV screen with the temporary code field and Find profiles button">
 
-Check that **Parent** shows your name. Tap **Child** and select your child’s profile. Check the time offset, enter your own new six-digit PIN twice and tap **Save and open dashboard**. Keep the PIN somewhere safe. There is no PIN recovery screen.
+Check that **Parent** shows your name. Tap **Child** and select your child’s profile. Choose the **Family time zone** where the children play. Enter a new six-digit PIN twice and tap **Save and open dashboard**. Keep the PIN somewhere safe. There is no PIN recovery screen.
 
-<img src="screenshots/child.png" width="390" alt="Choose a child profile screen with Alex as parent and Sky as child, and two empty PIN fields">
+<img src="screenshots/child.png" width="390" alt="Example setup with fictional profiles, a family time zone and two empty PIN fields">
 
 **You’re connected when you see the playtime clock.** Bookmark the page. Next time, tap **Unlock dashboard** and enter your parent PIN. If you’ve already paired and see setup unexpectedly, stop and check that your saved settings are available.
 
@@ -136,6 +142,18 @@ Check that **Parent** shows your name. Tap **Child** and select your child’s p
 On the dashboard, go to **Other local profiles**, select the next child and tap **Add child**. Check the name before confirming. Select a child under **Manage playtime for** and repeat step 5. Each new child starts with unlimited time, no approved games and suspension off. The PIN, time zone and Guardian Connect preference are shared.
 
 To remove a child, switch the PS5 to the parent profile. Select the child in the dashboard, tap **Remove child**, check the name and confirm with your PIN. This erases that child’s Guardian settings and tracked time. Their PS5 profile and game saves stay intact. At least one child must remain.
+
+## Set the family time zone
+
+1. Unlock the parent dashboard. Under **Daily allowance**, expand **Family time zone**.
+2. Select the UTC offset for the home where the children play. For India, select **India (IST) · UTC+05:30**.
+3. Check the next reset time. If the offset changed, tap **Apply time zone** and enter your parent PIN. Refresh once to confirm.
+
+<img src="screenshots/time-zone.png" width="345" alt="Sample daily allowance with India selected and the next midnight reset shown">
+
+The same midnight applies to every child. Their limits and playtime stay separate. Changing the offset keeps today’s recorded playtime and extra minutes. If the new local day has a different schedule, that schedule applies immediately. At the next midnight, daily usage and extra minutes reset.
+
+Guardian uses a **fixed UTC offset**. Adjust it manually for daylight saving. Travelling with your phone will not move the family’s reset time.
 
 ## Use the dashboard
 
@@ -160,7 +178,11 @@ Use **Lock dashboard** when finished. Regular sessions last 15 minutes. Only sel
 
 ## Guardian Connect and Stop Guardian
 
-Under **Guardian Connect** choose **First setup only** (default), **Every startup** or **Notifications only**, then save. The setting takes effect on the next launch. For the automatic guide, start at Home with games closed and the parent signed in. The shield notification still shows the address. The Media shortcut opens the guide only while Guardian is running. It cannot start Guardian.
+**On a child’s profile**, open **Media → Guardian Connect** to check My Playtime. The clock pauses when gameplay is in the background. The child sees only their own balance. A message in notification history reflects the time when it was sent. Reopen the clock for the current balance.
+
+**On the parent profile**, the same tile opens the QR guide and update check. PIN-protected controls stay on your phone or computer.
+
+Under **Guardian Connect** choose **First setup only** (default), **Every startup** or **Notifications only**, then save. The setting takes effect on the next launch. For the automatic guide, start at Home with games closed and the parent signed in. The shield notification still shows the address. Guardian must be running for the Media shortcut to work. The tile cannot start Guardian.
 
 If single-title installation is unavailable, Guardian may request a console-wide registration scan. It checks for other staged apps first and skips the scan if the inventory is uncertain. Avoid installing other apps at the same time. If the shortcut is missing, check **Guardian Connect → Media shortcut** and use the numeric address in Notifications.
 
@@ -168,8 +190,7 @@ If single-title installation is unavailable, Guardian may request a console-wide
 
 ## Update Guardian
 
-**Coming from 2.1.0 or earlier?** Install this version manually once.
-
+**Using 2.2.0, 2.2.1 or 2.2.2?** Go to [signed updates](#signed-updates). For older versions and private test builds, install this version manually once.
 
 1. Save game progress. If your dashboard has **Stop Guardian**, use it and wait for Guardian.elf to exit. On 2.0.0, disable Guardian autoload and start a fresh console session with your usual loader.
 2. **Back up** your current ELF, `/data/guardian-v2.bin` and its companion files privately before upgrading. Leave the original in place. Your 2.0.x PIN, settings and playtime carry over. Version 1 settings do not migrate automatically.
@@ -180,16 +201,20 @@ If single-title installation is unavailable, Guardian may request a console-wide
 
 ### Signed updates
 
-**Already running 2.2.0 or 2.2.1?** Back up your existing Guardian files first. Keep one original Guardian.elf in PLDMGR and avoid installing other payloads during an update.
+Back up your existing Guardian files first. Keep one original Guardian.elf in PLDMGR. Avoid installing other payloads during an update.
 
-1. Unlock the parent dashboard on your phone. Scroll to **Guardian updates** and tap **Check for updates**. You can also start the check from **Media → Guardian Connect** on the PS5.
-2. Wait for **Version 2.2.2 verified and ready**. Tap **Install for next launch** and enter your parent PIN. If it already says the update is saved, skip to step 3.
-3. To switch without rebooting, save game progress and tap **Stop Guardian** on your phone. Wait for Guardian.elf to exit, then launch the updated entry once in PLDMGR. Tracking and restrictions pause between launches.
-4. Open **Media → Guardian Connect** and look for **v2.2.2** beside the heading. Check your rules in the dashboard. PLDMGR can retain an older label on a previously installed copy.
+**Using automatic updates on 2.2.2?** Leave Guardian and PLDMGR running. Guardian can install and relaunch in the background. Check the running version on the parent dashboard before doing anything manually. If it already says **2.3.0**, you’re done.
 
-If a previous update is already saved, start that version first and check again. If Guardian cannot verify or replace your copy, follow the manual steps above.
+**Updating manually from 2.2.0, 2.2.1 or 2.2.2?**
 
-### Automatic updates after 2.2.2 is running
+1. Unlock the parent dashboard on your phone. Under **Guardian updates**, tap **Check for updates**. You can also start the check on the PS5 from the parent profile’s **Media → Guardian Connect**.
+2. When you see **Version 2.3.0 verified and ready**, tap **Install for next launch** and enter your parent PIN. If it already says the update is saved, skip to step 3.
+3. Save game progress. If the old version is still running and the new one is saved for next launch, tap **Stop Guardian**. Wait for Guardian.elf to exit, then launch the updated entry once in PLDMGR. Tracking and restrictions pause between launches. No PS5 restart is required.
+4. Refresh the parent dashboard. Confirm **Running 2.3.0**, your existing rules and the family time zone. PLDMGR may still show an older label on a previously installed entry.
+
+On 2.2.0 or 2.2.1, automatic mode can save the new file, but you still need to start it once. If a previous update is already saved, start that version first and check again. If Guardian cannot verify or replace your copy, follow the manual installation steps above.
+
+### Automatic updates
 
 In **Guardian updates**, turn on **Automatic stable updates** and confirm with the parent PIN. This is optional and off by default. Guardian checks GitHub daily and can install verified updates without another prompt. Playtime tracking works offline.
 
@@ -210,21 +235,23 @@ To disable automatic startup, remove only Guardian from autoload. For an upgrade
 | Empty response or no page | Type the full HTTPS address and port 8765. Check the console IP, same network and one running Guardian process. Guest Wi-Fi can isolate devices. |
 | No QR on the TV | Check the shield notification. Already paired families skip the guide by default. Select **Every startup** for the next launch. |
 | New game missing | Select **Refresh apps**, approve the game if appropriate and save. |
+| Child sees a page or HTTPS error in Media | Check the running version on the parent dashboard. Upgrade to 2.3.0, confirm the child is managed and reopen the tile from that profile. If you just switched users, wait a moment and choose **Try again**. |
+| Time looks wrong after midnight | Check **Daily allowance → Family time zone** and the next reset. A new daily allowance can equal yesterday’s extra time. Check time played and extra minutes separately. |
 | Dashboard closed after stopping | Launch Guardian again, verify the certificate and reload the page. |
 
 ## Limits
 
-Guardian is independent homebrew, unaffiliated with Sony. A private signed rehearsal on PS5 verified background relaunch during play, saved rules and resumed playtime. Failure recovery was tested on a Mac. A public automatic upgrade starting from 2.2.2, a fresh catalog installation and cold-start autoload for this build remain unverified.
+Guardian is independent homebrew, unaffiliated with Sony. On firmware 14.42, the pre-release build showed the child clock and the parent dashboard together and saved the family time zone. Midnight rollover, signed upgrades to this release and failure recovery were tested on a Mac. A live PS5 midnight reset, a public automatic upgrade and cold-start autoload for this build remain unverified.
 
 - Guardian needs to be running. It estimates foreground time, so focused menus and overlays can count. Unrecognised games and titles beyond the 256-entry catalogue are outside enforcement. Missing metadata may leave an ID or placeholder visible.
-- The allowance resets at midnight using the fixed UTC offset captured at setup. Daylight saving changes do not adjust this automatically.
+- The return reminder uses PS5 system focus. Other menus can trigger it. The family clock uses a fixed UTC offset.
 - If the dashboard is unavailable, check that the console and browser share a trusted network, the IP is current, one Guardian process is running and the startup record says `ready 0`. Avoid repeated launches. A storage error can disable enforcement.
 - Protect `/data/guardian-v2.bin`. It stores the PIN verifier, profile mappings, rules and usage. Anyone with console file or code access can interfere with these controls. Keep `/data/guardian-v2.bin.tls` private too. It contains the HTTPS private key. Keep the .trusted, .auto and .visibility files private as well. Never attach these files or personal screenshots to a public issue.
 
 <details>
 <summary>Optional download check for advanced users</summary>
 
-For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/Guardian-v2.2.2-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.2.2/SHA256SUMS).
+For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.0/Guardian-v2.3.0-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.0/SHA256SUMS).
 
 </details>
 

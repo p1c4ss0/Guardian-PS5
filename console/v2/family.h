@@ -26,6 +26,11 @@ static int save_roster(Rules next,int omit) {
         *r=source==slot?next:family[source];
         if(omit>=0) r->revision=newest+1;
         if(r->connect!=next.connect) { r->connect=next.connect; r->revision++; }
+        // Commit the family clock and all siblings' day labels in the same
+        // rename. Never clear a child's playtime or grants on a zone edit.
+        if(r->zone!=next.zone) {
+            r->zone=next.zone; r->day=next.day; r->revision++;
+        }
         memcpy(r->connect_mark,"GQ",2); r->connect_mark[2]='R'+default_rule(r);
         if(!consistent(r,i) || mbedtls_sha256((unsigned char *)r,offsetof(Rules,checksum),r->checksum,0)) return -1;
     }

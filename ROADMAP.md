@@ -4,6 +4,11 @@
 
 Open a request to follow progress or add a 👍. Milestones are targets and may change.
 
+## Released in [v2.3.0](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.0)
+
+- My Playtime in **Media → Guardian Connect** for managed children
+- Family time zone selection, reset previews and a remaining-time reminder after play
+
 ## Released in [v2.2.0](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.2.0)
 
 - [Universal Application Controls](https://github.com/p1c4ss0/Guardian-PS5/issues/1) and per-child icon visibility
@@ -17,4 +22,4 @@ Open a request to follow progress or add a 👍. Milestones are targets and may 
 
 ## Looking ahead
 
-[v2.3.0](https://github.com/p1c4ss0/Guardian-PS5/milestone/2) is open for future planning. A companion app remains under consideration. Track unscheduled ideas in the [Backlog](https://github.com/p1c4ss0/Guardian-PS5/milestone/3).
+[Open follow-ups](https://github.com/p1c4ss0/Guardian-PS5/milestone/2) include hardware verification of automatic upgrades, shared Media shortcut controls and the native profile countdown. The Media clock is available today. Follow unscheduled ideas in the [Backlog](https://github.com/p1c4ss0/Guardian-PS5/milestone/3).

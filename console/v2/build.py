@@ -84,6 +84,8 @@ if meta["titleId"]!="GDCN00001" or meta["deeplinkUri"]!="http://127.0.0.1:8765/g
     sys.exit("Unexpected Guardian Connect shortcut")
 page = Path("console/index.html").read_text().replace("<!-- onboarding -->",(src/"setup.html").read_text())
 (obj/"assets.h").write_text("static const unsigned char tile_json[]={"+",".join(map(str,tile))+"};\nstatic const unsigned char shield_png[]={"+",".join(map(str,icon))+"};\nstatic const char page[]="+json.dumps(page,ensure_ascii=False)+";\n")
+with (obj/"assets.h").open("a") as f:
+    f.write("static const char child_page[]="+json.dumps((src/"playtime.html").read_text(),ensure_ascii=False)+";\n")
 # Only public material goes in the executable. Without a pinned release
 # key the updater is unavailable, including on the loopback guide.
 public = src/"production.pub" if production else os.getenv("GUARDIAN_UPDATE_PUBLIC_KEY")

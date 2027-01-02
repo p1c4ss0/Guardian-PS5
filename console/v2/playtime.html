@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Guardian · My playtime</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;overflow:hidden;display:flow-root;background:radial-gradient(ellipse at 50% -35%,#283521,#0b0e0d 64%);color:#f5f7f4;font:3vh sans-serif;text-align:center}
+header,footer{position:absolute;width:100%;letter-spacing:.15em;font-size:2.2vh;font-weight:bold}
+header{top:7vh;color:#bef67e}footer{bottom:7vh;color:#aab2aa;letter-spacing:0;font-weight:normal}
+main{width:66vw;margin:0 auto;padding-top:19vh}#face{width:8vh;height:8vh;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:1.8vh}
+#name{font-size:4vh;vertical-align:middle}h1{font-size:3vh;font-weight:normal;color:#bbc4bd;margin:4vh 0 2vh}
+#time{font:bold 14vh monospace;color:#bef67e;line-height:1.4}
+b{display:inline-block;background:linear-gradient(#242a26 49%,#0e1110 49%,#0e1110 51%,#1b201d 51%);border-radius:1.5vh;padding:0 2vh;animation:flip .35s}
+@keyframes flip{from{transform:perspective(40vh) rotateX(-35deg);opacity:.6}}
+@media(prefers-reduced-motion:reduce){b{animation:none}}
+#track{height:1.4vh;background:#333835;border-radius:1vh;overflow:hidden;margin:5vh 0 2vh}
+#bar{height:100%;background:#bef67e;transition:width .4s}#detail{color:#c8cec9;font-size:2.8vh}
+[hidden]{display:none}
+</style>
+<header>GUARDIAN &nbsp; / &nbsp; MY PLAYTIME</header>
+<main>
+<div id="message">Checking playtime…</div>
+<section hidden id="card">
+<img id="face" hidden alt=""><strong id="name"></strong>
+<h1 id="label">Time left today</h1>
+<div id="time"><b>00</b>:<b>00</b>:<b>00</b></div>
+<div id="track"><div id="bar"></div></div><div id="detail"></div>
+</section></main>
+<footer>Press Circle to close</footer>
+<script>
+(function(){
+ var el=function(id){return document.getElementById(id)}, face=el('face'),url='/playtime/VIEW_TOKEN';
+ var sequence=0,timer,failures=0,away=false;
+ function reset(message){
+   ++sequence; clearTimeout(timer);
+   el('card').hidden=true; el('name').textContent=''; face.hidden=true; face.removeAttribute('src');
+   el('message').textContent=message; el('message').hidden=false;
+ }
+ function duration(n){return (n>=3600?Math.floor(n/3600)+'h ':'')+Math.floor(n/60%60)+'m'+(n%60?' '+n%60+'s':'')}
+ function render(d){
+   if(!face.hasAttribute('src')){
+     face.onload=function(){if(!el("card").hidden)face.hidden=false};
+     face.src=url+'/avatar';
+   }
+   el('name').textContent=d.name;
+   var unlimited=d.limit<0,used=Math.floor(d.used/1000),total=d.limit*60;
+   var left=Math.max(0,total-Math.floor(d.counted/1000)),n=unlimited?used:left;
+   el('label').textContent=unlimited?'Played today · No daily limit':left?'Time left today':'Daily time is up';
+   var digits=el('time').getElementsByTagName('b');
+   [Math.floor(n/3600),Math.floor(n/60%60),n%60].forEach(function(v,i){
+     var s=(v<10?'0':'')+v;
+     if(digits[i].textContent!==s){var b=document.createElement('b');b.textContent=s;digits[i].parentNode.replaceChild(b,digits[i])}
+   });
+   el('track').hidden=unlimited;
+   el('bar').style.width=(total>0?Math.min(100,100*left/total):0)+'%';
+   el('detail').textContent=(unlimited?'':'Played '+duration(used)+'   /   Allowance '+duration(total)+'   ·   ')+(d.running?'Counting':'Paused');
+   el('message').hidden=true;el('card').hidden=false;
+ }
+ // Retry only this view. Never fetch a replacement profile from /guide.
+ function retry(id,reason){
+   if(id!==sequence)return;
+   if(++failures>=4){
+     reset('Reopen Guardian Connect to check your playtime. ('+reason+')');
+     return;
+   }
+   reset('Checking playtime…');
+   timer=setTimeout(poll,750);
+ }
+ function poll(){
+   if(away || document.hidden || failures>=4)return;
+   var id=++sequence;
+   timer=setTimeout(function(){retry(id,'timeout')},3000);
+   fetch(url,{headers:{'X-Guardian':'v2'},cache:'no-store'}).then(function(r){
+     if(!r.ok){retry(id,'view '+r.status);return}
+     return r.json().then(function(d){
+       if(id!==sequence)return;
+       clearTimeout(timer);
+       render(d); failures=0;
+       timer=setTimeout(poll,1000);
+     });
+   }).catch(function(){retry(id,'connection')});
+ }
+ function resume(){
+   reset('Checking playtime…');
+   failures=0; poll();
+ }
+ window.addEventListener('pagehide',function(){away=true;reset('Checking playtime…')});
+ window.addEventListener('pageshow',function(){if(away){away=false;resume()}});
+ document.addEventListener('visibilitychange',resume);
+ poll();
+})();
+</script></html>

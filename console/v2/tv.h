@@ -74,10 +74,57 @@ static const char *tv_result(void) {
     return "Check Guardian updates on your phone for manual installation.";
 }
 
-static int tv_request(const char *request,const char *ip) {
-    if (!tv_ready || fault || strcmp(ip,"127.0.0.1") ||
-        !strcasestr(request,"\r\nHost: 127.0.0.1:8765\r\n")) return 0;
+enum { TV_CHILD=3, TV_BALANCE, TV_AVATAR };
+// The parent dashboard's browser session is independent of the TV profile.
+static int tv_viewer;
+static unsigned view_id;
+static char balance[320], child_html[sizeof child_page];
+// A guide belongs to one uninterrupted child view. Never select a slot
+// from a URL or use a parent's most recently viewed dashboard record.
+static void check_viewer(void) {
+    if (tv_viewer && (tv_viewer!=CHILD || role!=1 || fault)) tv_viewer=0;
+}
+static int child_request(const char *request,int user) {
+    if (user!=CHILD || role!=1 || !mapped() || current_user()!=user) return 0;
+    if (route(request,"GET /guide")) {
+        // A browser may preload or request the same guide twice. Keep the
+        // current page valid until the active child actually changes.
+        if (!tv_viewer && random_bytes(NULL,(unsigned char *)&view_id,sizeof view_id)) return 0;
+        tv_viewer=user;
+        memcpy(child_html,child_page,sizeof child_page);
+        char *mark=strstr(child_html,"VIEW_TOKEN");
+        if (!mark) return 0;
+        char token[11];
+        snprintf(token,sizeof token,"%010u",view_id);
+        memcpy(mark,token,10);
+        return TV_CHILD;
+    }
+    char path[64];
+    if (user!=tv_viewer) return 0;
+    snprintf(path,sizeof path,"GET /playtime/%010u/avatar",view_id);
+    if (route(request,path)) return TV_AVATAR;
+    snprintf(path,sizeof path,"GET /playtime/%010u",view_id);
+    if (!route(request,path) || !strcasestr(request,"\r\nX-Guardian: v2\r\n")) return 0;
+    int n=snprintf(balance,sizeof balance,
+        "{\"name\":%s,\"limit\":%d,\"used\":%lld,\"counted\":%lld,\"running\":%d}",
+        profile_names[1],daily_limit(),(long long)rules.used_ms,(long long)counted_ms(),
+        focus==1 && app && !untimed(game));
+    return n>0 && n<(int)sizeof balance ? TV_BALANCE : 0;
+}
+
+// A local tile opened mid-switch can arrive before the next profile sample.
+// Say what to do without revealing either dashboard or suggesting a TLS error.
+static const char tv_unavailable[]=
+    "<!doctype html><meta charset=utf-8><title>Guardian Connect</title>"
+    "<style>body{background:#0c0e0f;color:white;max-width:32em;margin:22vh auto;font:3.5vh/1.5 sans-serif}"
+    "h1{color:#bcfa76;font-size:5vh}a{color:#bcfa76}</style>"
+    "<h1>Guardian Connect</h1><p>Guardian couldn’t load this profile. If you just switched users, wait a moment and try again.</p>"
+    "<p>Use the parent profile or a child added to Guardian.</p><a href='/guide'>Try again</a>";
+static int tv_request(const char *request) {
+    if (!tv_ready || fault) return 0;
     int user=current_user();
+    if (user!=tv_viewer) tv_viewer=0;
+    if (user>0 && user==CHILD) return child_request(request,user);
     if (user<=0 || (CHILD && (role!=2 || user!=ADULT || !mapped()))) return 0;
     // The tile is an explicit parent action, independent of startup preferences.
     if(CHILD && route(request,"POST /guide/check") && strcasestr(request,"\r\nX-Guardian: v2\r\n"))

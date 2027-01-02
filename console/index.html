@@ -179,6 +179,14 @@ button:disabled{background:#27292c;color:#a5a7ad;cursor:default}
 <div class="columns"><div class="stack">
 <section><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Daily allowance</h2>
 <p class="sub"><span id="resetNote">One limit across all games. Resets at midnight IST.</span></p>
+<details id="familyClock" hidden>
+<summary>Family time zone <span id="savedZone"></span></summary>
+<label for="resetZone">Midnight reset for all children</label>
+<select id="resetZone" aria-describedby="zoneHint zonePreview"></select>
+<small id="zoneHint">Fixed UTC offset. Adjust it manually for daylight saving.</small>
+<small id="zonePreview" role="status"></small>
+<button type="button" id="applyZone" hidden>Apply time zone</button>
+</details>
 <label class="limit"><span class="line">Weekdays <small id="wdHint"></small></span><span class="field"><input id="wd" aria-label="Weekdays in minutes" inputmode="numeric" type="number" min="0" max="1440" step="1" placeholder="No limit"> minutes</span></label>
 <label class="limit"><span class="line">Weekends <small id="weHint"></small></span><span class="field"><input id="we" aria-label="Weekends in minutes" inputmode="numeric" type="number" min="0" max="1440" step="1" placeholder="No limit"> minutes</span></label>
 <p class="sub">Leave blank for unlimited time. Zero means no time.</p>
@@ -573,7 +581,7 @@ function render(s){
  }
  if(trialRunning)$('mode').textContent='Suspension test active';
  if(beta){
-   $('resetNote').textContent='One limit across all games. Midnight reset at UTC'+(s.zone<0?'−':'+')+String(Math.floor(Math.abs(s.zone)/60)).padStart(2,'0')+':'+String(Math.abs(s.zone)%60).padStart(2,'0')+'.';
+   renderFamilyClock(s);
    $('detail').textContent=available?'Suspension applies to blocked apps and timed apps at expiry. This setting survives a Guardian restart.':'Suspension unavailable. Check both profiles and console compatibility.';
    if(s.full)$('detail').textContent+=' Library full. Additional games cannot be monitored.';
    if(!s.names.length)$('detail').textContent+=' No titles detected. Try Refresh apps or launch a game with enforcement off.';

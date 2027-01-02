@@ -1,4 +1,6 @@
 #ifdef GUARDIAN_V2
+#include "v2/return_notice.h"
+static ReturnNotice home_notice;
 static int shell_focused;
 #endif
 #ifndef __APPLE__
@@ -196,6 +198,20 @@ static void check_rules(unsigned current) {
     int launch=current && current==previous_app && current!=launched;
     previous_app=current;
     if (launch) launched=current;
+#ifdef GUARDIAN_V2
+    int home=returned_to_shell(&home_notice,role==1?CHILD:0,
+        current && approved(game) && !untimed(game) ? current : 0,
+        shell_focused && (focus==2 || focus==3));
+    if (home && !d.text && daily_limit()>=0) {
+        int64_t left=(int64_t)daily_limit()*60000-counted_ms();
+        if (left>0) {
+            char message[80];
+            long long seconds=(left+999)/1000;
+            snprintf(message,sizeof message,"%lld min %02lld sec left today.",seconds/60,seconds%60);
+            notify(message,-1,1);
+        }
+    }
+#endif
     if (d.text) notify(d.text,game,1);
     else if (launch || (welcome && !current)) {
         char summary[96];
@@ -237,7 +253,7 @@ static void disarm(void) {
 }
 
 static void tick(void) {
-    static int64_t previous, saved, last_wall;
+    static int64_t previous, saved, last_utc;
     static unsigned active;
 #ifdef GUARDIAN_V2
     if (!rules.child || fault) { disarm(); return; }
@@ -254,6 +270,7 @@ static void tick(void) {
         slot=index;
     }
     if (!mapped()) {
+        home_notice=(ReturnNotice){0};
         disarm(); role=focus=app=0; game=-1;
         if (active && !stopping && persist(rules)) fault=1;
         previous=active=0;
@@ -262,7 +279,10 @@ static void tick(void) {
     enforce=rules.enabled && suspend_app && !suspend_error;
 #endif
     observe();
-    int64_t now=now_ms(CLOCK_MONOTONIC), wall=now_ms(CLOCK_REALTIME)+utc_offset_ms();
+    // A parent can change the reset offset. Only a jump in the underlying
+    // console clock should trip the continuity check.
+    int64_t now=now_ms(CLOCK_MONOTONIC), utc=now_ms(CLOCK_REALTIME);
+    int64_t wall=utc+utc_offset_ms();
     int64_t day=wall/86400000, dt=now-previous;
 #ifdef GUARDIAN_V2
     // First setup can finish on the same millisecond as the next poll.
@@ -270,8 +290,8 @@ static void tick(void) {
 #endif
     today=(day+3)%7;
     weekend=today>=5;
-    if (now<0 || wall<1600000000000LL || day<rules.day ||
-        (previous && (dt<=0 || llabs(wall-last_wall-dt)>1000))) fault=1;
+    if (now<0 || utc<1600000000000LL || day<rules.day ||
+        (previous && (dt<=0 || llabs(utc-last_utc-dt)>1000))) fault=1;
     if (fault) { disarm(); return; }
 #ifdef GUARDIAN_V2
     int selected=slot;
@@ -289,12 +309,18 @@ static void tick(void) {
 #ifdef GUARDIAN_V2
     if (untimed(game)) billable=0;
 #endif
-    if (billable && billable==active && dt<=5000)
+    if (billable && billable==active && dt<=5000) {
         rules.used_ms += dt < wall%86400000 ? dt : wall%86400000;
+#ifdef GUARDIAN_V2
+        // Moving the reset west can lengthen one accounting day. Keep the
+        // ledger inside the existing 24-hour storage limit until midnight.
+        if(rules.used_ms>86400000) rules.used_ms=86400000;
+#endif
+    }
 #ifdef GUARDIAN_V2
     // Stop takes a final sample and persists it without triggering suspension.
     if (stopping) {
-        previous=now; last_wall=wall; active=billable;
+        previous=now; last_utc=utc; active=billable;
         return;
     }
 #endif
@@ -310,5 +336,5 @@ static void tick(void) {
         if (persist(rules)) fault=1;
     }
 #endif
-    previous=now; last_wall=wall; active=billable;
+    previous=now; last_utc=utc; active=billable;
 }
