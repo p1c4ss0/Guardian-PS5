@@ -4,14 +4,15 @@
 
 Open a request to follow progress or add a 👍. Milestones are targets and may change.
 
-## Planned for v2.3.2
+## Released in [v2.3.2](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.2)
 
-- Restore a child’s saved hidden icons if PS5 visibility changes. Keep parental access rules independent.
+- Restore saved per-child icon visibility at Home after the PS5 makes an icon visible again.
+- Display pending hides and allow parents to cancel them with their PIN.
 
 ## Released in [v2.3.1](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.1)
 
 - Recover the dashboard when a previously installed app is missing.
-- Detect installed, removed and reinstalled apps automatically. A hidden icon can still return. See the [known limitation](README.md#whats-new-in-v231).
+- Detect installed, removed and reinstalled apps automatically.
 
 ## Released in [v2.3.0](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.0)
 

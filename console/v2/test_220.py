@@ -140,6 +140,33 @@ def check():
     parent.request(target+"1",PIN,409)
     assert parent.request("state")["hiddenIcons"][app]=="1"
     assert flags(11)["PPSA43210"]==flags(33)["PPSA43210"]==1 and flags(22)["PPSA43210"]==0
+    # A console catalog rebuild can make a saved icon visible again.
+    # Reset a game and shortcut, then cancel only the pending shortcut.
+    link=f'child/0/icon/{apps["rev"]}/22/{idx}/'
+    parent.request(link+"1",PIN)
+    with db:
+        db.execute("UPDATE tbl_iconinfo_0000000022 SET visible=1 WHERE titleId IN ('PPSA43210','LINK00001')")
+    pending=parent.request("state")
+    assert pending["hiddenIcons"][app]==pending["hiddenIcons"][idx]=="p"
+    parent.request(link+"0","000000",403)
+    parent.request(link+"0",PIN)
+    assert parent.request("state")["hiddenIcons"][idx]=="0"
+    time.sleep(12)
+    assert flags(22)["PPSA43210"]==1  # foreground play defers repair
+    (folder/"home").touch()
+    db.execute("BEGIN IMMEDIATE")
+    time.sleep(12)
+    assert flags(22)["PPSA43210"]==1
+    db.rollback()
+    for _ in range(70):
+        if flags(22)["PPSA43210"]==0: break
+        time.sleep(.2)
+    assert flags(22)=={"PPSA43210":0,"LINK00001":1,"LINK00002":0}
+    assert flags(11)["PPSA43210"]==flags(33)["PPSA43210"]==1
+    repaired=parent.request("state")
+    assert repaired["hiddenIcons"][app]=="1" and repaired["allow"]==apps["allow"]
+    (folder/"home").unlink()
+    print("Pending hides, cancellation, foreground deferral, lock retry and profile isolation passed")
     parent.request(target+"0",PIN)
     assert flags(22)["PPSA43210"]==1 and flags(22)["LINK00002"]==0
     modes=list(apps["allow"])
@@ -215,7 +242,7 @@ def check():
     sign("2.1.0")
     parent.request("update/check")
     wait_for("invalid")
-    sign("2.3.2")
+    sign("2.3.3")
     signed=bundle.read_bytes()
     bundle.write_bytes(signed[:-1]+bytes([signed[-1]^1]))
     parent.request("update/check")
@@ -223,7 +250,7 @@ def check():
     bundle.write_bytes(signed)
     assert tv_check(True)=="Checking…"
     wait_for("ready")
-    assert "v2.3.2 verified" in tv_check()
+    assert "v2.3.3 verified" in tv_check()
     parent.request("update/apply","000000",403)
     install.write_bytes(b"unknown")
     parent.request("update/apply",PIN)
@@ -243,9 +270,9 @@ def check():
     wait_for("ready")
     parent.request("update/apply",PIN)
     wait_for("staged")
-    assert "v2.3.2 saved" in tv_check()
+    assert "v2.3.3 saved" in tv_check()
     assert install.read_bytes()==new.read_bytes()
-    install.with_suffix(".elf.2.3.1.previous").replace(install)
+    install.with_suffix(".elf.2.3.2.previous").replace(install)
     flat=folder/"payloads/Other/Guardian.elf"
     install.replace(flat)
     install=flat
@@ -257,9 +284,9 @@ def check():
     assert parent.request("state")["autoUpdate"]
     parent.request("update/check")
     wait_for("staged")
-    assert "v2.3.2 saved" in tv_check()
+    assert "v2.3.3 saved" in tv_check()
     assert install.read_bytes()==new.read_bytes()
-    assert install.with_suffix(".elf.2.3.1.previous").read_bytes()==b"previous"
+    assert install.with_suffix(".elf.2.3.2.previous").read_bytes()==b"previous"
     parent.request("update/off",PIN)
     assert parent.request("state")["allow"]==restored["allow"]
     halt()

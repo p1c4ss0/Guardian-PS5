@@ -54,14 +54,14 @@ def fixture():
     t.proc=children[0]
     t.parent.request("login",t.PIN)
     state=t.parent.request("state")
-    assert state["autoUpdate"] and state["version"]=="2.3.2" and state["update"]=="updated"
+    assert state["autoUpdate"] and state["version"]=="2.3.3" and state["update"]=="updated"
     assert state["used"]>=before["used"] and state["allow"]==before["allow"]
     time.sleep(2)
     live=t.parent.request("state")
     assert live["focus"]=="Foreground" and live["used"]>state["used"]
     assert not (t.folder/"suspended").exists()
     assert installed.read_bytes()==candidate.read_bytes()
-    assert installed.with_suffix(".elf.2.3.1.previous").read_bytes()==b"old"
+    assert installed.with_suffix(".elf.2.3.2.previous").read_bytes()==b"old"
     t.halt()
     print("New process took over, authenticated, and exited cleanly.")
 
@@ -80,7 +80,7 @@ if __name__=="__main__":
         pub=t.folder/"key.pub"
         subprocess.run(["openssl","genpkey","-algorithm","EC","-pkeyopt","ec_paramgen_curve:P-256","-out",key],check=True)
         subprocess.run(["openssl","pkey","-in",key,"-pubout","-out",pub],check=True)
-        subprocess.run([sys.executable,"-B","console/v2/sign_update.py",installed,candidate,"2.3.2",key,t.folder/"fixture.bin"],check=True)
+        subprocess.run([sys.executable,"-B","console/v2/sign_update.py",installed,candidate,"2.3.3",key,t.folder/"fixture.bin"],check=True)
         subprocess.run([sys.executable,"-B","console/v2/build.py","--host"],check=True,
                        env=dict(os.environ,GUARDIAN_UPDATE_PUBLIC_KEY=str(pub)))
         # Recompile just the fixture entry point with the next build number.
@@ -88,7 +88,7 @@ if __name__=="__main__":
         scratch=t.folder/"build"
         shutil.copytree(t.root/"console",scratch/"console",ignore=shutil.ignore_patterns("connect"))
         main=scratch/"console/v2/main.c"
-        main.write_text(main.read_text().replace('GUARDIAN_BUILD 20301','GUARDIAN_BUILD 20302').replace('GUARDIAN_VERSION "2.3.1"','GUARDIAN_VERSION "2.3.2"'))
+        main.write_text(main.read_text().replace('GUARDIAN_BUILD 20302','GUARDIAN_BUILD 20303').replace('GUARDIAN_VERSION "2.3.2"','GUARDIAN_VERSION "2.3.3"'))
         (scratch/".build/v2").mkdir(parents=True)
         for name in ["v2/mbedtls.tgz","v2/sqlite.zip","v2/host"]:
             (scratch/".build"/name).symlink_to(t.root/".build"/name)

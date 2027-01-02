@@ -103,14 +103,15 @@ static int live_slot;
 static int local_network(struct in_addr);
 #include "mdns.h"
 #include "qr_icon.h"
-#define GUARDIAN_VERSION "2.3.1"
-#define GUARDIAN_BUILD 20301
+#define GUARDIAN_VERSION "2.3.2"
+#define GUARDIAN_BUILD 20302
 #include "tile.h"
 #include "updates.h"
 #include "tv.h"
 #include "visibility.h"
 // Only one owner of AppInstUtil at a time. Keep the catalog walk off the
 // accounting loop, and only write the family file when adding rule slots.
+static int icons_due;
 static void finish_scan(void) {
     if(!scan_running || !__atomic_load_n(&scan_done,__ATOMIC_ACQUIRE)) return;
     if(pthread_join(scan_thread,NULL)) return;
@@ -118,6 +119,7 @@ static void finish_scan(void) {
     if(fault || stopping) return;
     int before=rules.count;
     apply_inventory(1);
+    icons_due=1;
     if(before!=rules.count && persist(rules)) { fault=1; disarm(); }
 }
 static void poll_catalog(void) {
@@ -641,6 +643,7 @@ int main(void) {
         if (now_ms(CLOCK_MONOTONIC)>=next) {
             finish_scan();
             tick();
+            if(icons_due) { icons_due=0; repair_icons(); }
             check_viewer();
             // Autoload can beat DHCP. Keep accounting while waiting for a
             // real address to use in the certificate, notification and QR.

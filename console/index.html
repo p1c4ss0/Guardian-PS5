@@ -648,14 +648,19 @@ function render(s){
      label.dataset.index=box.dataset.index=i;
      box.setAttribute('aria-label',name+' access');
      const flag=s.hiddenIcons?.[i],child=s.children.find(x=>x[0]===s.slot&&!x[3]);
-     if(child&&(flag==='0'||flag==='1')){
-       const toggle=document.createElement('button'),hidden=flag==='1';
+     if(child&&(flag==='0'||flag==='1'||flag==='p')){
+       const toggle=document.createElement('button'),hidden=flag!=='0';
        toggle.type='button';toggle.className='visibility';
        toggle.setAttribute('role','switch');toggle.setAttribute('aria-checked',String(hidden));
        toggle.setAttribute('aria-label','Hide '+name+' from '+child[2]);
        toggle.textContent='Hide from child';
        toggle.onclick=()=>window.confirmIcon('/child/'+s.slot+'/icon/'+s.rev+'/'+child[1]+'/'+i+'/'+(hidden?0:1),name,child[2],hidden);
-       title.append(toggle)
+       title.append(toggle);
+       if(flag==='p'){
+         const note=document.createElement('small');
+         note.textContent='Still visible · Guardian will retry hiding at Home';
+         title.append(note)
+       }
      }else{
        const note=document.createElement('small');note.textContent='Visibility unavailable';title.append(note)
      }

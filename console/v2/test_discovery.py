@@ -23,7 +23,7 @@ def check():
     parent.request("profiles", t.proc.stdout.readline().strip())
     parent.request("setup/0/1/330", t.PIN)
     base = parent.request("state")
-    assert base["version"] == "2.3.1"
+    assert base["version"] == "2.3.2"
     # Set a timed default on the first child. A new sibling defaults to blocked.
     rules = 'rules/{}/45/60/b{}/0' + '/-2'*7 + '/0/1'
     first = parent.request(rules.format(base["rev"], "21"))
