@@ -4,6 +4,15 @@
 
 Open a request to follow progress or add a 👍. Milestones are targets and may change.
 
+## Planned for v2.3.2
+
+- Restore a child’s saved hidden icons if PS5 visibility changes. Keep parental access rules independent.
+
+## Released in [v2.3.1](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.1)
+
+- Recover the dashboard when a previously installed app is missing.
+- Detect installed, removed and reinstalled apps automatically. A hidden icon can still return. See the [known limitation](README.md#whats-new-in-v231).
+
 ## Released in [v2.3.0](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.0)
 
 - My Playtime in **Media → Guardian Connect** for managed children

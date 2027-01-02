@@ -131,7 +131,7 @@ static int request_guardian(void) {
     return ok?0:-1;
 }
 static int can_transfer(void) {
-    return !fault && CHILD && !tile_running && !update_busy && mapped();
+    return !fault && CHILD && !tile_running && !scan_running && !update_busy && mapped();
 }
 static int transfer(int *server) {
     Ticket ticket={.until=now_ms(CLOCK_MONOTONIC)+15000,.build=update_version};

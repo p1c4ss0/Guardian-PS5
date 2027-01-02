@@ -138,20 +138,28 @@ static int discover(const char *title) {
     int i=append_title(title,0);
     return i>=0 && kind[i]<SHORTCUT ? i : -1;
 }
-static void scan(void) {
+// Only the main thread owns the live roster, names and permissions. The
+// worker looks up a copy of the shared title IDs and collects additions.
+#include <pthread.h>
+static struct {
+    int known,count,overflow;
+    char titles[CAP][10];
+    signed char present[CAP];
+} inventory;
+static pthread_t scan_thread;
+static int scan_running,scan_done;
+
+static void prepare_inventory(void) {
+    inventory.known=inventory.count=rules.count;
+    inventory.overflow=0;
+    memcpy(inventory.titles,ids,rules.count*sizeof *ids);
+}
+static void read_inventory(int automatic) {
     int catalog=catalog_open();
-    int changed=0;
-    for(int i=0;i<rules.count;i++) {
-        int prior=kind[i];
-        int present=catalog?catalog_lookup(ids[i]):-1;
-        if(present==0) kind[i]=MISSING;
-        else if(present==1 || prior!=MISSING) title_name(i);
-        if(prior!=kind[i]) changed=1;
-    }
-    if(changed) for(int j=0;j<children;j++) family[j].revision++;
+    for(int i=0;i<inventory.known;i++)
+        inventory.present[i]=catalog?catalog_lookup(inventory.titles[i]):-1;
+    if(automatic && !catalog) return;
 #ifdef __APPLE__
-    discover("PPSA11111");
-    discover("CUSA22222");
     const char *paths[]={META,APP_ROOT};
 #else
     const char *paths[]={META,APP_ROOT,"/mnt/ext0/user/app","/mnt/ext1/user/app"};
@@ -164,14 +172,56 @@ static void scan(void) {
             const char *id=e->d_name;
             if(!title_id(id)) continue;
             int known=0;
-            for(int k=0;k<rules.count;k++) if(!strcmp(id,ids[k])) {known=1;break;}
+            for(int k=0;k<inventory.count;k++) if(!strcmp(id,inventory.titles[k])) {known=1;break;}
             if(known) continue;
             int present=catalog?catalog_lookup(id):-1;
-            if(present!=0) append_title(id,present==1);
+            // A staged folder alone is not a completed installation.
+            if(present==0 || (automatic && present!=1)) continue;
+            if(present<0 && !standard_game(id) && !installed(id)) continue;
+            if(inventory.count==CAP) { inventory.overflow=1; break; }
+            int n=inventory.count++;
+            memcpy(inventory.titles[n],id,10);
+            inventory.present[n]=present;
         }
         closedir(dir);
     }
     if(catalog) catalog_close();
+}
+
+static void apply_inventory(int automatic) {
+    int changed=0;
+    for(int i=0;i<inventory.known;i++) {
+        int prior=kind[i],present=inventory.present[i];
+        if(present==0) {
+            // Retain a valid JSON string and the saved rule at this index,
+            // even when there is no cached display name after startup.
+            if(!names[i][0]) quote(names[i],sizeof names[i],ids[i]);
+            kind[i]=MISSING;
+        } else if(present==1 && prior==MISSING) title_name(i);
+        else if(!automatic && prior!=MISSING) title_name(i);
+        if(prior!=kind[i]) changed=1;
+    }
+    if(changed) for(int j=0;j<children;j++) family[j].revision++;
+    // A title may already have been discovered in play during this scan.
+    // append_title de-duplicates it and applies each child's current default.
+    for(int i=inventory.known;i<inventory.count;i++)
+        append_title(inventory.titles[i],inventory.present[i]==1);
+    if(inventory.overflow) full=1;
+}
+static void scan(void) {
+#ifdef __APPLE__
+    discover("PPSA11111");
+    discover("CUSA22222");
+#endif
+    prepare_inventory();
+    read_inventory(0);
+    apply_inventory(0);
+}
+static void *scan_worker(void *unused) {
+    (void)unused;
+    read_inventory(1);
+    __atomic_store_n(&scan_done,1,__ATOMIC_RELEASE);
+    return NULL;
 }
 typedef struct { int id; char name[160]; } Profile;
 static int profiles(Profile *out) {

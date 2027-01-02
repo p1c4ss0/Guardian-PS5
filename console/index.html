@@ -460,7 +460,7 @@ function updateTime(s,stale){
 }
 
 // Fetch private art once per authenticated page, independent of the timer.
-let artwork=[],requestedArt=false,currentIndex=-1;
+let artwork=[],requestedArt=false,currentIndex=-1,library='';
 function showCover(parent,index){
  const previous=parent.querySelector('img.cover');
  const url=beta&&index>=0?new URL('/cover/'+index,location.href).href:artwork[index];
@@ -470,7 +470,7 @@ function showCover(parent,index){
  if(fallback)fallback.style.display='';
  if(beta?(index<0||artwork[index]===null):!/^data:image\/(jpeg|png);base64,/.test(url))return;
  const img=new Image();img.className='cover';img.alt='';img.loading='lazy';img.decoding='async';
- img.onerror=()=>{img.remove();artwork[index]=null;if(fallback)fallback.style.display=''};
+ img.onerror=()=>{if(img.parentNode!==parent||!parent.isConnected)return;img.remove();artwork[index]=null;if(fallback)fallback.style.display=''};
  if(fallback)fallback.style.display='none';
  img.src=url;parent.prepend(img)
 }
@@ -584,7 +584,7 @@ function render(s){
    renderFamilyClock(s);
    $('detail').textContent=available?'Suspension applies to blocked apps and timed apps at expiry. This setting survives a Guardian restart.':'Suspension unavailable. Check both profiles and console compatibility.';
    if(s.full)$('detail').textContent+=' Library full. Additional games cannot be monitored.';
-   if(!s.names.length)$('detail').textContent+=' No titles detected. Try Refresh apps or launch a game with enforcement off.';
+   if(!s.names.length||!/[0-5]/.test(s.categories))$('detail').textContent+=' No installed apps detected. Guardian checks automatically. You can also use Refresh apps.';
  }
  if(s.failed)$('detail').textContent='Suspension failed or the game changed. Enforcement is off.';
  updateButtons();
@@ -600,8 +600,10 @@ function render(s){
  $('ledger').textContent=(s.childName||'Child')+' · Playtime today';
  updateTime(s,stale);family(s,stale);
  if($('msg').textContent==='Dashboard unavailable') $('msg').textContent=dirty?'Unsaved changes':'';
- if(dirty&&rev!==s.rev){$('msg').textContent='Another parent changed these rules. Reload before saving.';return}
- if(dirty||rev===s.rev&&$('list').dataset.icons===(s.hiddenIcons||''))return;
+ const catalog=beta?JSON.stringify([s.categories,s.names]):'';
+ if(dirty&&rev!==s.rev){$('msg').textContent=catalog!==library?'App list changed. Note your edits, reload and reapply them.':'Rules changed. Reload before saving.';return}
+ if(dirty||catalog===library&&rev===s.rev&&$('list').dataset.icons===(s.hiddenIcons||''))return;
+ if(catalog!==library){library=catalog;artwork=[]}
  $('list').dataset.icons=s.hiddenIcons||'';
  $('connectSettings').hidden=!beta||!Number.isInteger(s.connect);
  if(!$('connectSettings').hidden){
@@ -696,7 +698,16 @@ async function sync(path='/state',target=selectedChild){
  if(path.startsWith('/rules/')){dirty=false;$('save').disabled=true;$('msg').textContent='Changes saved'}
  if(beta&&path==='/scan'){artwork=[];missingPhotos.clear();rev=null}
  render(s);if(!beta&&!requestedArt)loadCovers()
- }catch(e){clearInterval(frameTimer);$('childActive').hidden=$('adultActive').hidden=true;$('tracking').textContent='Offline';$('tracking').classList.remove('on');$('focus').classList.remove('on');$('stamp').textContent='Offline · last reading';$('mode').textContent='Status unknown';$('focus').textContent='Last known';$('msg').textContent=e.message;$('error').textContent=e.message}
+ }catch(e){
+   clearInterval(frameTimer);
+   $('childActive').hidden=$('adultActive').hidden=true;
+   $('tracking').textContent='Offline';$('tracking').classList.remove('on');$('focus').classList.remove('on');
+   const unreadable=e instanceof SyntaxError;
+   const message=unreadable?'Could not read dashboard data. Retrying…':'Could not load dashboard. Retrying…';
+   $('stamp').textContent=beta&&$('panel').hidden?message:'Offline · last reading';
+   $('mode').textContent='Status unknown';$('focus').textContent='Last known';
+   $('msg').textContent=$('error').textContent=unreadable?'Dashboard unavailable':e.message
+ }
  finally{busy=false;if(changing)$('panel').inert=false}
 }
 $('bonusChoices').onclick=e=>{

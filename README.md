@@ -3,7 +3,7 @@
 ![Guardian for PS5 · Manage games and playtime from your phone. Sample dashboard showing a child’s remaining allowance.](screenshots/guardian.png)
 
 <p align="center">
-  <strong><a href="https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.0/Guardian.elf">Download Guardian.elf ↓</a> &nbsp; · &nbsp; <a href="#first-time-setup">First-time setup</a> &nbsp; · &nbsp; <a href="#update-guardian">Update Guardian</a></strong>
+  <strong><a href="https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.1/Guardian.elf">Download Guardian.elf ↓</a> &nbsp; · &nbsp; <a href="#first-time-setup">First-time setup</a> &nbsp; · &nbsp; <a href="#update-guardian">Update Guardian</a></strong>
 </p>
 <p align="center">
   <a href="#dashboard-preview">Dashboard</a> &nbsp; · &nbsp; <a href="#troubleshooting">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/users/p1c4ss0/projects/4">Roadmap</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=feature.yml">Request a feature</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=bug.yml">Report a bug</a> &nbsp; · &nbsp; <a href="https://github.com/p1c4ss0/Guardian-PS5/issues/new?template=help.yml">Get help</a>
@@ -14,7 +14,14 @@ Give each child their own daily allowance and approved games. When they need a f
 > [!IMPORTANT]
 > **Requires a homebrew-enabled PS5 that can run `.elf` files.** Tested on firmware **14.42**. Other firmware versions are unverified. [Compatibility and limits](#limits)
 
-## What's new in v2.3.0
+## What's new in v2.3.1
+
+- **The dashboard loads after you uninstall an app.** A missing title could leave only the toolbar and an offline message. Guardian now handles missing entries and shows a retry message if the first reading fails.
+- **The app list updates automatically.** Leave Application controls open. New and removed apps usually appear or disappear within about 10–15 seconds. Reinstalling the same title ID brings back its saved access rule. If the list changes while you’re editing, note your edits and reload before saving again.
+
+**Known issue in v2.3.1.** A hidden app can reappear with **Hide from child** switched off even when Guardian still has the saved choice. Check the child’s **Application controls** and switch hiding back on with your PIN if needed. Check **Blocked** and suspension separately. Guardian does not automatically restore hidden icons in this version.
+
+### My Playtime on the TV
 
 **Children can check their own time on the TV.** On a managed child’s profile, open **Media → Guardian Connect**. The clock shows time left, time played and the daily allowance, including extra minutes. When the day is unlimited, it shows time played. Press **Circle** to leave.
 
@@ -24,7 +31,7 @@ Give each child their own daily allowance and approved games. When they need a f
 - **See time left after play.** When a child leaves a timed game for the PS5 Home screen, Guardian can send a remaining-time reminder. Unlimited days and expired balances skip this reminder.
 - **Keep both screens open.** The child’s clock stays available while a parent checks the dashboard on a phone.
 
-**Already using Guardian?** [Update from 2.2.x](#signed-updates) or [install manually](#update-guardian). The clock lives in Guardian Connect. Sony’s profile selection screen stays unchanged.
+**Already using Guardian?** [Update from 2.2.x or 2.3.0](#signed-updates) or [install manually](#update-guardian). The clock lives in Guardian Connect. Sony’s profile selection screen stays unchanged.
 
 ### Parent controls
 
@@ -36,7 +43,7 @@ Give each child their own daily allowance and approved games. When they need a f
 | **Trusted devices** | Remember a private browser for 30 days and sign other devices out. |
 | **Signed updates** | Check for future releases in Guardian Connect or the dashboard. Automatic updates are optional. |
 
-[Release notes, ZIP and checksums →](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.0)
+[Release notes, ZIP and checksums →](https://github.com/p1c4ss0/Guardian-PS5/releases/tag/v2.3.1)
 
 ## Dashboard preview
 
@@ -71,14 +78,14 @@ Pick the row that matches what you already use. You only need **one** method.
    https://raw.githubusercontent.com/p1c4ss0/Guardian-PS5/main/payloads.json
    ```
 
-3. Open **Get Payloads**, choose **Guardian for PS5**, then download **Guardian v2.3.0**. If the old name appears, refresh the source. The PS5 needs internet access for this download.
+3. Open **Get Payloads**, choose **Guardian for PS5**, then download **Guardian v2.3.1**. If the old name appears, refresh the source. The PS5 needs internet access for this download.
 4. Return to your downloaded payloads. Select **Guardian** and launch it once. Leave automatic startup off for now.
 
 **Look at your TV.** When you see the green shield or a large QR code, [skip to step 2](#connect-your-phone). You’re done with PLDMGR for now.
 
 #### Install with PS5Upload
 
-1. On your computer, [download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.0/Guardian.elf). Look in **Downloads**. You can send this file as it is. No ZIP or terminal needed.
+1. On your computer, [download Guardian.elf](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.1/Guardian.elf). Look in **Downloads**. You can send this file as it is. No ZIP or terminal needed.
 2. Open **PS5Upload** and select your PS5. If it isn’t listed, go to **Connection → Add a PS5 → Scan** and select your console.
 3. If you think Guardian may already be running, check **All processes and ports** for `Guardian.elf`. If you see it, skip to step 2 below.
 4. Open **Payloads → Send payload**, choose the downloaded **Guardian.elf** file and send it **once**.
@@ -164,7 +171,7 @@ Guardian uses a **fixed UTC offset**. Adjust it manually for daylight saving. Tr
 | Playtime today | Read elapsed hours, minutes and seconds. The gauge shows the share used and time left. Adult play is excluded. |
 | Daily allowance | Enter weekday and weekend **minutes** shared across games. Blank means unlimited. Zero means no time. |
 | Custom days | Select a day and set its own limit. Green times indicate overrides. |
-| Application controls | **Timed** shares the daily allowance. **Untimed** stays available after expiry. **Blocked** returns to Home when suspension is on. Choose **Refresh apps** after installation. Check **New apps** before granting access. |
+| Application controls | **Timed** shares the daily allowance. **Untimed** stays available after expiry. **Blocked** returns to Home when suspension is on. Use **Refresh apps** if artwork or a name needs updating. Check **New apps** before granting access. |
 | Hide from child | Save pending changes first. Tap the switch and confirm the app and child with your PIN. Toggle off to show it again. Switch profiles and return if the tile is cached. |
 | Suspend restricted games | Off by default. When enabled, Guardian requests a return to Home for a restricted game or expired allowance. It does not force logout or close the game. Save progress regularly. |
 | Extra time today | Grant 15, 30, 45 or 60 minutes. After a grant, the child can resume an approved game. Changing today's limit clears extra time. |
@@ -190,7 +197,7 @@ If single-title installation is unavailable, Guardian may request a console-wide
 
 ## Update Guardian
 
-**Using 2.2.0, 2.2.1 or 2.2.2?** Go to [signed updates](#signed-updates). For older versions and private test builds, install this version manually once.
+**Using 2.2.0, 2.2.1, 2.2.2 or 2.3.0?** Go to [signed updates](#signed-updates). For older versions and private test builds, install this version manually once.
 
 1. Save game progress. If your dashboard has **Stop Guardian**, use it and wait for Guardian.elf to exit. On 2.0.0, disable Guardian autoload and start a fresh console session with your usual loader.
 2. **Back up** your current ELF, `/data/guardian-v2.bin` and its companion files privately before upgrading. Leave the original in place. Your 2.0.x PIN, settings and playtime carry over. Version 1 settings do not migrate automatically.
@@ -203,14 +210,14 @@ If single-title installation is unavailable, Guardian may request a console-wide
 
 Back up your existing Guardian files first. Keep one original Guardian.elf in PLDMGR. Avoid installing other payloads during an update.
 
-**Using automatic updates on 2.2.2?** Leave Guardian and PLDMGR running. Guardian can install and relaunch in the background. Check the running version on the parent dashboard before doing anything manually. If it already says **2.3.0**, you’re done.
+**Using automatic updates on 2.2.2 or 2.3.0?** Leave Guardian and PLDMGR running. Guardian can install and relaunch in the background. Check the running version on the parent dashboard before doing anything manually. If it already says **2.3.1**, you’re done.
 
-**Updating manually from 2.2.0, 2.2.1 or 2.2.2?**
+**Updating manually from 2.2.0, 2.2.1, 2.2.2 or 2.3.0?**
 
 1. Unlock the parent dashboard on your phone. Under **Guardian updates**, tap **Check for updates**. You can also start the check on the PS5 from the parent profile’s **Media → Guardian Connect**.
-2. When you see **Version 2.3.0 verified and ready**, tap **Install for next launch** and enter your parent PIN. If it already says the update is saved, skip to step 3.
+2. When you see **Version 2.3.1 verified and ready**, tap **Install for next launch** and enter your parent PIN. If it already says the update is saved, skip to step 3.
 3. Save game progress. If the old version is still running and the new one is saved for next launch, tap **Stop Guardian**. Wait for Guardian.elf to exit, then launch the updated entry once in PLDMGR. Tracking and restrictions pause between launches. No PS5 restart is required.
-4. Refresh the parent dashboard. Confirm **Running 2.3.0**, your existing rules and the family time zone. PLDMGR may still show an older label on a previously installed entry.
+4. Refresh the parent dashboard. Confirm **Running 2.3.1**, your existing rules and the family time zone. PLDMGR may still show an older label on a previously installed entry.
 
 On 2.2.0 or 2.2.1, automatic mode can save the new file, but you still need to start it once. If a previous update is already saved, start that version first and check again. If Guardian cannot verify or replace your copy, follow the manual installation steps above.
 
@@ -234,14 +241,16 @@ To disable automatic startup, remove only Guardian from autoload. For an upgrade
 | --- | --- |
 | Empty response or no page | Type the full HTTPS address and port 8765. Check the console IP, same network and one running Guardian process. Guest Wi-Fi can isolate devices. |
 | No QR on the TV | Check the shield notification. Already paired families skip the guide by default. Select **Every startup** for the next launch. |
-| New game missing | Select **Refresh apps**, approve the game if appropriate and save. |
-| Child sees a page or HTTPS error in Media | Check the running version on the parent dashboard. Upgrade to 2.3.0, confirm the child is managed and reopen the tile from that profile. If you just switched users, wait a moment and choose **Try again**. |
+| New game missing | Wait for installation to finish and give Guardian about 15 seconds. Try **Refresh apps** if needed. Missing titles retain saved slots. |
+| Blank dashboard after uninstalling an app | Upgrade to v2.3.1. If the old dashboard only shows the toolbar, follow the [manual update steps](#update-guardian). Keep your settings files. |
+| A hidden icon came back | Check the correct child and turn **Hide from child** back on. Verify the access rule separately. |
+| Child sees a page or HTTPS error in Media | Check the running version on the parent dashboard. Upgrade to 2.3.1, confirm the child is managed and reopen the tile from that profile. If you just switched users, wait a moment and choose **Try again**. |
 | Time looks wrong after midnight | Check **Daily allowance → Family time zone** and the next reset. A new daily allowance can equal yesterday’s extra time. Check time played and extra minutes separately. |
 | Dashboard closed after stopping | Launch Guardian again, verify the certificate and reload the page. |
 
 ## Limits
 
-Guardian is independent homebrew, unaffiliated with Sony. On firmware 14.42, the pre-release build showed the child clock and the parent dashboard together and saved the family time zone. Midnight rollover, signed upgrades to this release and failure recovery were tested on a Mac. A live PS5 midnight reset, a public automatic upgrade and cold-start autoload for this build remain unverified.
+Guardian is independent homebrew, unaffiliated with Sony. On firmware 14.42, the dashboard loaded with a missing app and detected installation, removal and reinstallation of a disposable Media shortcut. Signed upgrades were tested with Mac fixtures. Cold-start autoload, a live midnight reset and a public automatic upgrade to this build still need PS5 verification.
 
 - Guardian needs to be running. It estimates foreground time, so focused menus and overlays can count. Unrecognised games and titles beyond the 256-entry catalogue are outside enforcement. Missing metadata may leave an ID or placeholder visible.
 - The return reminder uses PS5 system focus. Other menus can trigger it. The family clock uses a fixed UTC offset.
@@ -251,7 +260,7 @@ Guardian is independent homebrew, unaffiliated with Sony. On firmware 14.42, the
 <details>
 <summary>Optional download check for advanced users</summary>
 
-For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.0/Guardian-v2.3.0-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.0/SHA256SUMS).
+For the [PS5 ZIP](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.1/Guardian-v2.3.1-ps5.zip), extract the folder first. On macOS, run `shasum -a 256 -c SHA256SUMS` there. On Windows, run `Get-FileHash .\Guardian.elf -Algorithm SHA256` in PowerShell and compare the result with the supplied checksum. You can also compare the direct ELF download with the [published SHA256SUMS](https://github.com/p1c4ss0/Guardian-PS5/releases/download/v2.3.1/SHA256SUMS).
 
 </details>
 

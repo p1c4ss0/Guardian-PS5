@@ -150,6 +150,23 @@ def check():
     (folder/"missing/PPSA43210").touch()
     gone=parent.request("scan")
     assert gone["categories"][apps["names"].index("BlackBox")]=="6"
+    # A warm scan still has the old display name. Restart without the app
+    # to exercise the empty name cache and the first parent dashboard read.
+    halt()
+    start()
+    parent.request("login",PIN)
+    cold=parent.request("child/0/state")
+    assert cold["categories"]==gone["categories"] and cold["allow"]==gone["allow"]
+    assert len(cold["names"])==len(cold["allow"]) and cold["names"][app]=="PPSA43210"
+    print("First dashboard read after restart with a missing app passed")
+    # The startup Media check briefly owns the catalog. Wait for it to
+    # finish before requesting a new scan, without delaying the first read.
+    for _ in range(50):
+        if parent.request("state")["tile"] not in ("waiting","installing"):
+            break
+        time.sleep(.1)
+    else:
+        raise AssertionError("Startup catalog check did not finish")
     (folder/"missing/PPSA43210").unlink()
     (folder/"catalog/PPSA43210").touch()
     restored=parent.request("scan")
@@ -198,7 +215,7 @@ def check():
     sign("2.1.0")
     parent.request("update/check")
     wait_for("invalid")
-    sign("2.3.1")
+    sign("2.3.2")
     signed=bundle.read_bytes()
     bundle.write_bytes(signed[:-1]+bytes([signed[-1]^1]))
     parent.request("update/check")
@@ -206,7 +223,7 @@ def check():
     bundle.write_bytes(signed)
     assert tv_check(True)=="Checking…"
     wait_for("ready")
-    assert "v2.3.1 verified" in tv_check()
+    assert "v2.3.2 verified" in tv_check()
     parent.request("update/apply","000000",403)
     install.write_bytes(b"unknown")
     parent.request("update/apply",PIN)
@@ -226,9 +243,9 @@ def check():
     wait_for("ready")
     parent.request("update/apply",PIN)
     wait_for("staged")
-    assert "v2.3.1 saved" in tv_check()
+    assert "v2.3.2 saved" in tv_check()
     assert install.read_bytes()==new.read_bytes()
-    install.with_suffix(".elf.2.3.0.previous").replace(install)
+    install.with_suffix(".elf.2.3.1.previous").replace(install)
     flat=folder/"payloads/Other/Guardian.elf"
     install.replace(flat)
     install=flat
@@ -240,9 +257,9 @@ def check():
     assert parent.request("state")["autoUpdate"]
     parent.request("update/check")
     wait_for("staged")
-    assert "v2.3.1 saved" in tv_check()
+    assert "v2.3.2 saved" in tv_check()
     assert install.read_bytes()==new.read_bytes()
-    assert install.with_suffix(".elf.2.3.0.previous").read_bytes()==b"previous"
+    assert install.with_suffix(".elf.2.3.1.previous").read_bytes()==b"previous"
     parent.request("update/off",PIN)
     assert parent.request("state")["allow"]==restored["allow"]
     halt()

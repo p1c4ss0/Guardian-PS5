@@ -103,12 +103,34 @@ static int live_slot;
 static int local_network(struct in_addr);
 #include "mdns.h"
 #include "qr_icon.h"
-#define GUARDIAN_VERSION "2.3.0"
-#define GUARDIAN_BUILD 20300
+#define GUARDIAN_VERSION "2.3.1"
+#define GUARDIAN_BUILD 20301
 #include "tile.h"
 #include "updates.h"
 #include "tv.h"
 #include "visibility.h"
+// Only one owner of AppInstUtil at a time. Keep the catalog walk off the
+// accounting loop, and only write the family file when adding rule slots.
+static void finish_scan(void) {
+    if(!scan_running || !__atomic_load_n(&scan_done,__ATOMIC_ACQUIRE)) return;
+    if(pthread_join(scan_thread,NULL)) return;
+    scan_running=0;
+    if(fault || stopping) return;
+    int before=rules.count;
+    apply_inventory(1);
+    if(before!=rules.count && persist(rules)) { fault=1; disarm(); }
+}
+static void poll_catalog(void) {
+    static int64_t due;
+    if(scan_running || fault || stopping || !CHILD) return;
+    int64_t now=now_ms(CLOCK_MONOTONIC);
+    if(!due) due=now+10000;
+    if(now<due || tile_running) return;
+    due=now+10000;
+    prepare_inventory();
+    __atomic_store_n(&scan_done,0,__ATOMIC_RELAXED);
+    if(!pthread_create(&scan_thread,NULL,scan_worker,NULL)) scan_running=1;
+}
 static void state(void) {
     Profile list[16];
     int total=profiles(list);
@@ -349,7 +371,7 @@ static void scoped_dashboard(char *buf) {
         return state();
     }
     if (route(buf,"POST /scan")) {
-        if(tile_running) return reply(503,"Catalog busy");
+        if(tile_running || scan_running) return reply(503,"Catalog busy");
         scan();
         if (persist(rules)) { fault=1; disarm(); return reply(503,"Save failed"); }
         return state();
@@ -617,6 +639,7 @@ int main(void) {
     int64_t next=0,network_check=0;
     for (;;) {
         if (now_ms(CLOCK_MONOTONIC)>=next) {
+            finish_scan();
             tick();
             check_viewer();
             // Autoload can beat DHCP. Keep accounting while waiting for a
@@ -639,10 +662,11 @@ int main(void) {
                     stage(fault ? "review" : "ready",0);
                 }
             }
-            tile_check();
+            if(!scan_running) tile_check();
             update_poll();
             if(server<0) server=dashboard_listener();
             if(server>=0 && relaunch_staged(&server)) {transferred=1;break;}
+            poll_catalog();
             if(!announced) announce();
             next=now_ms(CLOCK_MONOTONIC)+850;
         }
@@ -675,6 +699,7 @@ int main(void) {
         }
         setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout);
         setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof timeout);
+        finish_scan();
         if (dashboard_ip.s_addr && local_network(peer.sin_addr)) serve(fd,peer.sin_addr);
         close(fd);
         if (stopping) break;
@@ -684,6 +709,7 @@ int main(void) {
     if(server>=0) close(server);
     // Do not signal a clean shutdown while registration is still active.
     if(tile_running && pthread_join(tile_thread,NULL)) return fail("tile-join");
+    if(scan_running && pthread_join(scan_thread,NULL)) return fail("scan-join");
     if(update_busy && pthread_join(update_thread,NULL)) return fail("update-join");
     free(bundle);
     if(!transferred) stage("stopped",0);

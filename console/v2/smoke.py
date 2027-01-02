@@ -14,7 +14,7 @@ import tempfile
 import time
 
 demo = Path(".build/v2/demo").resolve()
-expected_version = "2.3.0"
+expected_version = "2.3.1"
 with tempfile.TemporaryDirectory() as folder:
     meta = Path(folder, "appmeta")
     meta.mkdir()
